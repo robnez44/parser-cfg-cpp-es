@@ -9,13 +9,21 @@ dependencies = [
     "nltk>=3.10.4",
     "pandas>=3.1.1",
     "spacy>=3.8.18",
+    "torch>=2.15.0",
+    "transformers>=5.24.1",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
 
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
 [tool.uv.sources]
+torch = { index = "pytorch-cpu" }
 es-core-news-md = { url = "https://github.com/explosion/spacy-models/releases/download/es_core_news_md-3.8.0/es_core_news_md-3.8.0-py3-none-any.whl" }
 
 [dependency-groups]
