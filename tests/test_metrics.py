@@ -1,0 +1,126 @@
+"""Tests for experiments/metrics.py with a tiny set whose metrics are counted by hand.
+
+    id  level  spanish_ok  in_grammar   parser   llm_zero (valid_tree)   hf
+    S1  1      True        True         acepta   acepta   (sí)           null
+    S2  2      False       False        rechaza  null     (no)           null
+    S3  3      True        False        rechaza  acepta   (sí)           null
+    S4  3      True        False        rechaza  rechaza  (sí)           null
+"""
+
+import pandas as pd
+import pytest
+
+from experiments.metrics import join, llm_deviation, outcome, rates, task_a
+
+TEST_SET = pd.DataFrame([
+    {"id": "S1", "level": 1, "spanish_ok": True, "in_grammar": True},
+    {"id": "S2", "level": 2, "spanish_ok": False, "in_grammar": False},
+    {"id": "S3", "level": 3, "spanish_ok": True, "in_grammar": False},
+    {"id": "S4", "level": 3, "spanish_ok": True, "in_grammar": False},
+]).assign(upos=None, ambiguous=False, attachment=None)
+
+
+def answers(tool: str, accepted: list, valid_tree: list | None = None) -> list[dict]:
+    lines = [{"id": f"S{n}", "tool": tool, "accepted": value, "upos": None, "attachment": None}
+             for n, value in enumerate(accepted, start=1)]
+    if valid_tree is not None:
+        for line, valid in zip(lines, valid_tree):
+            line["valid_tree"] = valid
+    return lines
+
+
+RESULTS = pd.DataFrame(
+    answers("parser", [True, False, False, False])
+    + answers("llm_zero", [True, None, True, False], valid_tree=[True, False, True, True])
+    + answers("hf", [None, None, None, None])
+)
+
+
+COUNTS = ("VP", "FP", "VN", "FN")
+
+
+def counts(rows, tool, reference, level="total"):
+    """[VP, FP, VN, FN] of one tool against one reference."""
+    return [metric(rows, tool, name, reference, level) for name in COUNTS]
+
+
+def metric(rows, tool, name, reference="", level="total"):
+    """The value of one row of the long table. Fails if there is not exactly one."""
+    found = [r["value"] for r in rows if (r["tool"], r["metric"], r["reference"], r["level"])
+             == (tool, name, reference, level)]
+    assert len(found) == 1, f"se esperaba una fila para {tool} {name} {reference} {level}"
+    return found[0]
+
+
+@pytest.fixture
+def rows_a():
+    return task_a(join(TEST_SET, RESULTS))
+
+
+# ---------- outcome and rates ----------
+@pytest.mark.parametrize("accepted, expected, result", [
+    (True, True, "VP"), (True, False, "FP"), (False, False, "VN"), (False, True, "FN"),
+    (None, True, "FN"), (None, False, "FP"),
+])
+def test_outcome_of_each_answer(accepted, expected, result):
+    assert outcome(accepted, expected) == result
+
+
+def test_rates_from_counts():
+    assert rates(vp=3, fp=1, vn=2, fn=2) == {
+        "precision": 3 / 4, "recall": 3 / 5, "correct_rejection": 2 / 3}
+
+
+def test_rates_leave_an_empty_cell_when_dividing_by_zero():
+    assert rates(vp=0, fp=0, vn=0, fn=2) == {
+        "precision": None, "recall": 0.0, "correct_rejection": None}
+
+
+# ---------- join ----------
+def test_join_puts_the_expected_values_next_to_each_answer():
+    joined = join(TEST_SET, RESULTS)
+    assert len(joined) == 12
+    assert {"upos_expected", "attachment_expected", "in_grammar", "level"} <= set(joined.columns)
+
+
+def test_join_rejects_a_tool_that_skips_a_sentence():
+    with pytest.raises(ValueError, match="parser no tiene resultado para: S4"):
+        join(TEST_SET, pd.DataFrame(answers("parser", [True, False, False])))
+
+
+# ---------- task A ----------
+def test_task_a_parser_against_in_grammar(rows_a):
+    assert counts(rows_a, "parser", "in_grammar") == [1, 0, 3, 0]
+    assert metric(rows_a, "parser", "precision", "in_grammar") == 1.0
+    assert metric(rows_a, "parser", "recall", "in_grammar") == 1.0
+    assert metric(rows_a, "parser", "correct_rejection", "in_grammar") == 1.0
+
+
+def test_task_a_parser_against_spanish_ok(rows_a):
+    assert counts(rows_a, "parser", "spanish_ok") == [1, 0, 1, 2]
+    assert metric(rows_a, "parser", "recall", "spanish_ok") == pytest.approx(1 / 3)
+
+
+def test_task_a_by_level(rows_a):
+    assert metric(rows_a, "parser", "FN", "spanish_ok", level="3") == 2
+    assert metric(rows_a, "parser", "precision", "spanish_ok", level="3") is None
+    assert metric(rows_a, "parser", "recall", "spanish_ok", level="3") == 0.0
+
+
+def test_task_a_missing_answer_counts_as_an_error(rows_a):
+    # S2 had to be rejected and the LLM gave no answer: it counts as FP.
+    assert counts(rows_a, "llm_zero", "in_grammar") == [1, 2, 1, 0]
+    assert metric(rows_a, "llm_zero", "precision", "in_grammar") == pytest.approx(1 / 3)
+    assert metric(rows_a, "llm_zero", "coverage") == 0.75
+
+
+def test_task_a_skips_a_tool_without_answers(rows_a):
+    assert not [r for r in rows_a if r["tool"] == "hf"]
+
+
+# ---------- LLM deviation ----------
+def test_llm_deviation_rate_and_invalid_trees():
+    rows = llm_deviation(join(TEST_SET, RESULTS))
+    assert metric(rows, "llm_zero", "deviation_rate") == 0.5          # accepts S3, not S4
+    assert metric(rows, "llm_zero", "invalid_tree_rate") == 0.25      # only S2
+    assert not [r for r in rows if r["tool"] == "parser"]

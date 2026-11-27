@@ -1,0 +1,139 @@
+"""Metrics of phase 2 (CONTRATO_FASE2.md, section 9).
+
+Reads data/test_set.jsonl and every results/<tool>.jsonl and writes
+results/metrics.csv in long format: one row per number, with the columns
+task, reference, tool, level, metric and value.
+
+    uv run python -m experiments.metrics
+"""
+
+import json
+from pathlib import Path
+
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parent.parent
+TEST_SET = ROOT / "data" / "test_set.jsonl"
+RESULTS = ROOT / "results"
+
+TOOLS = ["parser", "spacy", "hf", "llm_zero", "llm_few"]     # order of the tables and plots
+LLM_TOOLS = {"llm_zero", "llm_few"}
+REFERENCES = ["in_grammar", "spanish_ok"]
+COLUMNS = ["task", "reference", "tool", "level", "metric", "value"]
+EXPECTED = ["id", "level", "spanish_ok", "in_grammar", "upos", "ambiguous", "attachment"]
+
+
+# ---------- Inputs ----------
+
+def read_jsonl(path: Path) -> pd.DataFrame:
+    """One row per line. json.loads keeps true, false and null as True, False and None."""
+    with open(path, encoding="utf-8") as file:
+        return pd.DataFrame([json.loads(line) for line in file if line.strip()])
+
+
+def load_results(folder: Path = RESULTS) -> pd.DataFrame:
+    """Every results/<tool>.jsonl in one table."""
+    return pd.concat([read_jsonl(path) for path in sorted(folder.glob("*.jsonl"))],
+                     ignore_index=True)
+
+
+def join(test_set: pd.DataFrame, results: pd.DataFrame) -> pd.DataFrame:
+    """One row per (sentence, tool): what the tool answered next to what was expected.
+
+    The expected upos and attachment get the suffix _expected. Every tool must
+    answer every sentence of the set, as section 8 asks.
+    """
+    for tool, answers in results.groupby("tool"):
+        missing = set(test_set["id"]) - set(answers["id"])
+        if missing:
+            raise ValueError(f"{tool} no tiene resultado para: {', '.join(sorted(missing))}")
+    return results.merge(test_set[EXPECTED], on="id", suffixes=("", "_expected"),
+                         validate="many_to_one")
+
+
+def by_level(answers: pd.DataFrame):
+    """Yield ("total", all rows) and then (level, rows of that level)."""
+    yield "total", answers
+    for level, group in answers.groupby("level"):
+        yield str(level), group
+
+
+def ratio(part: int, whole: int) -> float | None:
+    """part / whole, or None when whole is 0: the CSV leaves the cell empty."""
+    return part / whole if whole else None
+
+
+def row(task: str, reference: str, tool: str, level: str, metric: str, value) -> dict:
+    return dict(zip(COLUMNS, (task, reference, tool, level, metric, value)))
+
+
+# ---------- Task A: accept or reject ----------
+
+def outcome(accepted: bool | None, expected: bool) -> str:
+    """VP, FP, VN or FN, with "accept" as the positive class.
+
+    No answer (None) counts as an error: FN if the sentence had to be accepted,
+    FP if it had to be rejected.
+    """
+    if accepted is None:
+        return "FN" if expected else "FP"
+    if accepted:
+        return "VP" if expected else "FP"
+    return "FN" if expected else "VN"
+
+
+def rates(vp: int, fp: int, vn: int, fn: int) -> dict[str, float | None]:
+    return {
+        "precision": ratio(vp, vp + fp),
+        "recall": ratio(vp, vp + fn),
+        "correct_rejection": ratio(vn, vn + fp),
+    }
+
+
+def does_task_a(answers: pd.DataFrame) -> bool:
+    """A tool with accepted = null in every sentence does not take part in task A."""
+    return answers["accepted"].notna().any()
+
+
+def task_a(joined: pd.DataFrame) -> list[dict]:
+    """Counts, precision, recall and correct rejection against each reference, plus coverage."""
+    rows = []
+    for tool, answers in joined.groupby("tool", sort=False):
+        if not does_task_a(answers):
+            continue
+        for level, group in by_level(answers):
+            covered = group["accepted"].notna().sum()
+            rows.append(row("A", "", tool, level, "coverage", ratio(covered, len(group))))
+        for reference in REFERENCES:
+            scored = answers.assign(outcome=[outcome(accepted, expected) for accepted, expected
+                                             in zip(answers["accepted"], answers[reference])])
+            for level, group in by_level(scored):
+                counts = group["outcome"].value_counts()
+                vp, fp, vn, fn = (int(counts.get(name, 0)) for name in ("VP", "FP", "VN", "FN"))
+                values = {"VP": vp, "FP": fp, "VN": vn, "FN": fn, **rates(vp, fp, vn, fn)}
+                rows += [row("A", reference, tool, level, metric, value)
+                         for metric, value in values.items()]
+    return rows
+
+
+def llm_deviation(joined: pd.DataFrame) -> list[dict]:
+    """How the LLM leaves the rules (sections 9 and 11).
+
+    deviation_rate: of the sentences that are correct Spanish but outside the
+    grammar, the fraction it accepts. invalid_tree_rate: the fraction of
+    answers whose tree does not pass the validator.
+    """
+    rows = []
+    for tool, answers in joined.groupby("tool", sort=False):
+        if tool not in LLM_TOOLS:
+            continue
+        outside = answers[answers["spanish_ok"] & ~answers["in_grammar"]]
+        for level, group in by_level(outside):
+            accepted = group["accepted"].eq(True).sum()
+            rows.append(row("A", "", tool, level, "deviation_rate",
+                            ratio(accepted, len(group))))
+        for level, group in by_level(answers):
+            invalid = group["valid_tree"].eq(False).sum()
+            rows.append(row("A", "", tool, level, "invalid_tree_rate",
+                            ratio(invalid, len(group))))
+    return rows
