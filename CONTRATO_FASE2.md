@@ -4,7 +4,7 @@ Este documento fija las decisiones y las interfaces entre las partes de la Fase 
 
 ## 0. Punto de partida
 
-La Fase 2 es el parser para un subconjunto del español y su comparación con herramientas de NLP y con un LLM. Vale 70% del proyecto y se entrega con informe, código y presentación.
+La Fase 2 es el parser para un subconjunto del español y su comparación con herramientas de NLP y con un LLM. Vale 70% del proyecto y se entrega con informe y código, más una defensa ante el docente. La presentación de 15 a 20 minutos que pedía el PDF ya no se hace.
 
 De la Fase 1 reutilizamos `Token`, `Node`, `LexicalError`, `SyntacticError`, la visualización con NLTK, el verificador LL(1) y la forma de escribir el parser: un método por no terminal, sin backtracking.
 
@@ -35,7 +35,7 @@ La gramática (sección 5), el lexicón (sección 4) y los formatos (secciones 7
 |---|---|
 | E1 | Informe de 7 a 10 páginas |
 | E2 | Código del parser, la visualización, el set de prueba, el script de comparación y los prompts con sus logs, en el repositorio, con un README que explique cómo reproducir los experimentos |
-| E3 | Presentación de 15 a 20 minutos con demo en vivo del parser y las tablas comparativas. Asiste al menos la mitad más uno del grupo |
+| E3 | Defensa: cada quien explica su parte y corre los comandos que reproducen sus resultados. La presentación de 15 a 20 minutos del PDF ya no se hace |
 
 ## 2. Decisiones
 
@@ -52,7 +52,7 @@ La gramática (sección 5), el lexicón (sección 4) y los formatos (secciones 7
 | 9 | Qué se compara | Tarea A: aceptar o rechazar. Tarea B: categoría gramatical (UPOS) de cada palabra. Tarea C: dónde se pega la frase preposicional en las oraciones ambiguas |
 | 10 | Herramientas de NLP | spaCy con `es_core_news_md` y un modelo de HuggingFace para etiquetado en español (sección 10) |
 | 11 | LLM | Claude Haiku por la API de Anthropic, con temperatura 0 y respuesta en JSON (sección 11) |
-| 12 | Demo | La demo del parser corre sin internet. Los resultados de spaCy, HuggingFace y el LLM se presentan desde los archivos ya guardados |
+| 12 | Defensa | El parser corre sin internet. Los resultados de spaCy, HuggingFace y el LLM se muestran desde los archivos ya guardados, y las métricas se recalculan con `uv run python -m experiments.metrics` |
 | 13 | Idioma | Igual que en la Fase 1: código en inglés; documentación, datos del español, prompts y mensajes al usuario en español (sección 3) |
 | 14 | Git y entorno | Igual que en la Fase 1: uv, PR a `develop`, Conventional Commits (sección 13) |
 
@@ -76,7 +76,6 @@ Se toman durante el desarrollo, cada una por su dueño:
 | Repeticiones por oración en el LLM | P5 | Antes de correr el experimento |
 | Tipos de gráfica | P4 | Con las primeras métricas |
 | Quién pone la tarjeta para la API | Todos | Antes de que P5 corra el experimento |
-| Orden y tiempos de la presentación | P5 | Con los resultados listos |
 
 ## 3. Idioma
 
@@ -232,12 +231,19 @@ Cada herramienta escribe `results/<herramienta>.jsonl`, con una línea por oraci
 | `attachment` | `noun`, `verb` o `null` |
 | `tree` | El árbol en formato de corchetes (el de `nltk.Tree`), si la herramienta lo da |
 | `error` | El mensaje de error del parser o del LLM, si hubo |
+| `valid_tree` | Solo en los resultados del LLM: si el árbol pasa el validador (sección 11) |
 
 Para el parser, `upos` sale del lexicón cuando acepta la oración, y es `null` cuando la rechaza.
 
 ## 9. Métricas
 
-Dueño: P4. Script: `experiments/metrics.py`, que lee `data/test_set.jsonl` y todos los `results/*.jsonl` y escribe `results/metrics.csv` y las gráficas en `figures/`.
+Dueño: P4. Script: `experiments/metrics.py`, que lee `data/test_set.jsonl` y todos los `results/*.jsonl` y escribe `results/metrics.csv`, `results/upos_confusion.csv` y las gráficas en `figures/`. Se corre con `uv run python -m experiments.metrics`; cada corrida reescribe los archivos desde cero, y con los mismos datos da siempre los mismos números.
+
+- **`results/metrics.csv`** está en formato largo, un número por fila, con las columnas `task`, `reference`, `tool`, `level`, `metric` y `value`. `level` es `total`, `1`, `2` o `3`. `reference` es `in_grammar` o `spanish_ok` en las métricas de la Tarea A que dependen de la referencia, y queda vacía en las demás.
+- Las tasas van redondeadas a 3 decimales, y los conteos son enteros. Una tasa indefinida (0 entre 0) queda como celda vacía, no como 0; en las tablas se muestra como "—".
+- **Sin respuesta.** Una herramienta con `null` en **todas** las oraciones de una tarea no participa en esa tarea, y la tabla lo indica. Si tiene `null` solo en **algunas**, cada una cuenta como error y se reporta la cobertura de esa tarea.
+- Antes de calcular, el script revisa que cada herramienta tenga resultado para todas las oraciones del set.
+- Los cálculos viven en `metrics.py` y tienen pruebas. El notebook `experiments/analysis.ipynb` usa esas funciones para mostrar las tablas y las gráficas; no calcula nada por su cuenta.
 
 ### Tarea A: aceptar o rechazar
 
@@ -252,15 +258,29 @@ Se calcula dos veces, contra dos referencias:
 
 Las dos referencias no coinciden en las oraciones de nivel 3, que son español correcto pero están fuera de la gramática. Ahí se ve la diferencia entre un parser formal y una herramienta estadística. Para el LLM, la **tasa de desviación** es la fracción de esas oraciones que acepta: muestra cuándo se guía por su conocimiento del español en vez de las reglas.
 
-Todo se reporta en total y por nivel.
+Todo se reporta en total y por nivel. En `metrics.csv` salen los conteos (`VP`, `FP`, `VN`, `FN`), las tres tasas (`precision`, `recall`, `correct_rejection`) y la cobertura (`coverage`). Una respuesta `null` cuenta como FN si la oración debía aceptarse y como FP si debía rechazarse.
+
+Para el LLM hay dos métricas más, porque son dos formas distintas de no seguir las reglas:
+
+- `deviation_rate`: la tasa de desviación de arriba.
+- `invalid_tree_rate`: la fracción de respuestas cuyo árbol no pasa el validador (sección 11).
 
 ### Tarea B: categorías
 
-Exactitud de UPOS por palabra, sobre las oraciones con `upos` esperado. Una herramienta sin salida para una oración cuenta como error en todas sus palabras, y se reporta aparte su cobertura (qué fracción de oraciones etiquetó).
+Exactitud de UPOS por palabra, sobre las oraciones con `upos` esperado. Una herramienta sin salida para una oración cuenta como error en todas sus palabras, y se reporta aparte su cobertura (qué fracción de oraciones etiquetó). En total y por nivel:
+
+| Métrica | Qué mide |
+|---|---|
+| `accuracy` | Palabras bien etiquetadas entre todas las palabras calificadas |
+| `accuracy_covered` | Lo mismo, pero solo en las oraciones que la herramienta etiquetó. Separa "etiqueta mal" de "no etiqueta" |
+| `coverage` | Fracción de oraciones etiquetadas |
+| `length_mismatch` | Oraciones donde la herramienta dio otra cantidad de etiquetas que palabras. Cuentan como no etiquetadas: no se comparan posición por posición |
+
+La matriz de confusión de categorías se guarda en `results/upos_confusion.csv`, con las columnas `tool`, `expected`, `predicted` y `count`, solo con las oraciones etiquetadas.
 
 ### Tarea C: ambigüedad
 
-En las oraciones con `ambiguous: true`, cuántas veces cada herramienta pega la frase preposicional al sustantivo y cuántas al verbo, y cuántas coinciden con `attachment`.
+En las oraciones con `ambiguous: true`, cuántas veces cada herramienta pega la frase preposicional al sustantivo y cuántas al verbo, y cuántas coinciden con `attachment`. En `metrics.csv`: `noun`, `verb`, `no_answer`, `matches` y `match_rate`. `match_rate` divide entre todas las oraciones ambiguas, así que no dar respuesta cuenta como fallar.
 
 ### Clasificación de errores
 
@@ -336,6 +356,7 @@ Lo nuevo de la Fase 2:
 │   ├── run_parser.py             P2
 │   ├── run_nlp.py                P4
 │   ├── metrics.py                P4
+│   ├── analysis.ipynb            P4 (muestra los resultados; los cálculos están en metrics.py)
 │   ├── classify_errors.py        P3
 │   ├── run_llm.py                P5
 │   └── llm_validator.py          P5
@@ -373,13 +394,13 @@ Cada quien revisa su sección y la aprueba antes de programar. Desde ahí, los c
 
 ### Trabajo principal
 
-| Persona | Del PDF | Construye | Sus pruebas | Sección del informe | En la presentación |
+| Persona | Del PDF | Construye | Sus pruebas | Sección del informe | En la defensa |
 |---|---|---|---|---|---|
 | P1, ResidenteM | O1; A1 | Dueño de las gramáticas. Los dos árboles de la oración ambigua (con `nltk.ChartParser` sobre `es_natural.gram`). La tabla de crecimiento por concordancia. La demostración con el lema de bombeo de que `respectivamente` no es libre de contexto | `test_es_grammars.py` | Marco teórico, diseño de la gramática y análisis formal de dónde falla la CFG | La gramática y por qué una CFG no alcanza |
 | P2, César | O1; A2 | Lexer, parser, `analyze()`, línea de comandos y `run_parser.py` | `test_es_lexer.py` y `test_es_parser.py` | Implementación del parser | Demo en vivo del parser con sus árboles |
 | P3, Diego Rosa | O4; A3 | El set de prueba completo con sus etiquetas, la clasificación de errores (`classify_errors.py`) y la integración del informe | `test_test_set.py` | Set de prueba, metodología y clasificación de errores | El set y cómo se etiquetó |
-| P4, Rober | O2, O4; A4, A5, A7 | `run_nlp.py` con spaCy y HuggingFace, `metrics.py`, tablas y gráficas | `test_metrics.py` y `test_nlp_convert.py` | Resultados cuantitativos y análisis de diferencias (A7) | Tablas y gráficas comparativas |
-| P5, Diego Mejía | O3; A6 | Prompts, `run_llm.py`, el validador y los logs. Arma la presentación | `test_llm_validator.py` | Comportamiento del LLM frente a las reglas | El experimento con el LLM y las conclusiones |
+| P4, Rober | O2, O4; A4, A5, A7 | `run_nlp.py` con spaCy y HuggingFace, `metrics.py`, tablas, gráficas y el notebook de análisis | `test_metrics.py` y `test_nlp_convert.py` | Resultados cuantitativos y análisis de diferencias (A7) | Tablas y gráficas comparativas, desde el notebook |
+| P5, Diego Mejía | O3; A6 | Prompts, `run_llm.py`, el validador y los logs | `test_llm_validator.py` | Comportamiento del LLM frente a las reglas | El experimento con el LLM y las conclusiones |
 
 ### Dependencias
 
@@ -396,8 +417,7 @@ Cada quien revisa su sección y la aprueba antes de programar. Desde ahí, los c
 ### Cierre de la Fase 2
 
 1. Cada persona escribe su sección del informe en `docs/informe/fase2/`, y P3 integra el informe de 7 a 10 páginas.
-2. P5 arma la presentación de 15 a 20 minutos, con un tiempo para cada persona.
-3. Ensayo de la demo sin internet: el parser en vivo y los resultados desde archivos.
-4. Recorrido de módulos: cada quien explica su parte al grupo y prepara 5 preguntas sobre un módulo que no es suyo.
-5. README: cómo reproducir cada experimento, en orden.
-6. Al final, `develop` se une a `main` con un pull request.
+2. Ensayo de la defensa sin internet: el parser en vivo, `uv run pytest` y las métricas recalculadas desde los archivos de `results/`.
+3. Recorrido de módulos: cada quien explica su parte al grupo y prepara 5 preguntas sobre un módulo que no es suyo.
+4. README: cómo reproducir cada experimento, en orden.
+5. Al final, `develop` se une a `main` con un pull request.
