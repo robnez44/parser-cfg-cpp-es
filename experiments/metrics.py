@@ -203,3 +203,31 @@ def upos_confusion(joined: pd.DataFrame) -> pd.DataFrame:
     table = pd.DataFrame(pairs, columns=["tool", "expected", "predicted"])
     return (table.value_counts().rename("count").reset_index()
             .sort_values(["tool", "expected", "predicted"], ignore_index=True))
+
+
+# ---------- Task C: ambiguity ----------
+
+ATTACHMENTS = ["noun", "verb"]
+
+
+def task_c(joined: pd.DataFrame) -> list[dict]:
+    """Where each tool attaches the prepositional phrase in the ambiguous sentences.
+
+    noun and verb count each choice, no_answer the sentences without one, and
+    matches the ones that agree with the expected attachment. match_rate divides
+    by every ambiguous sentence, so no answer counts as a miss. A tool without
+    any attachment in the ambiguous sentences does not take part in task C.
+    """
+    rows = []
+    ambiguous = joined[joined["ambiguous"]]
+    for tool, answers in ambiguous.groupby("tool", sort=False):
+        if answers["attachment"].isna().all():
+            continue
+        for level, group in by_level(answers):
+            matches = (group["attachment"] == group["attachment_expected"]).sum()
+            values = {name: int(group["attachment"].eq(name).sum()) for name in ATTACHMENTS}
+            values["no_answer"] = int(group["attachment"].isna().sum())
+            values["matches"] = int(matches)
+            values["match_rate"] = ratio(matches, len(group))
+            rows += [row("C", "", tool, level, metric, value) for metric, value in values.items()]
+    return rows

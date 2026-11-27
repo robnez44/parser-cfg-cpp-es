@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 
 from experiments.metrics import (aligned, join, llm_deviation, outcome, rates, task_a, task_b,
-                                 upos_confusion)
+                                 task_c, upos_confusion)
 
 TEST_SET = pd.DataFrame([
     {"id": "S1", "level": 1, "spanish_ok": True, "in_grammar": True},
@@ -203,3 +203,52 @@ def test_upos_confusion_counts_expected_against_predicted():
         ("spacy", "DET", "DET", 1), ("spacy", "NOUN", "ADJ", 1), ("spacy", "VERB", "VERB", 1)]
     hf = table[table["tool"] == "hf"].set_index(["expected", "predicted"])["count"]
     assert hf[("DET", "ADP")] == 1 and hf[("NOUN", "NOUN")] == 3
+
+
+# ---------- Task C: ambiguity ----------
+# A1, A2 and A3 are ambiguous; N1 is not and never counts.
+#
+#      expected   parser   spacy   hf
+#  A1  noun       noun     noun    null
+#  A2  verb       noun     verb    null
+#  A3  verb       null     noun    null
+#  N1  -          noun     verb    null
+AMBIGUOUS_SET = pd.DataFrame([
+    {"id": "A1", "ambiguous": True, "attachment": "noun"},
+    {"id": "A2", "ambiguous": True, "attachment": "verb"},
+    {"id": "A3", "ambiguous": True, "attachment": "verb"},
+    {"id": "N1", "ambiguous": False, "attachment": None},
+]).assign(level=2, spanish_ok=True, in_grammar=True, upos=None)
+
+
+def attachments(tool: str, values: list) -> list[dict]:
+    ids = ["A1", "A2", "A3", "N1"]
+    return [{"id": i, "tool": tool, "accepted": None, "upos": None, "attachment": value}
+            for i, value in zip(ids, values)]
+
+
+AMBIGUOUS_RESULTS = pd.DataFrame(
+    attachments("parser", ["noun", "noun", None, "noun"])
+    + attachments("spacy", ["noun", "verb", "noun", "verb"])
+    + attachments("hf", [None, None, None, None])
+)
+
+
+@pytest.fixture
+def rows_c():
+    return task_c(join(AMBIGUOUS_SET, AMBIGUOUS_RESULTS))
+
+
+def test_task_c_counts_each_choice(rows_c):
+    assert [metric(rows_c, "spacy", name) for name in ("noun", "verb", "no_answer")] == [2, 1, 0]
+    assert metric(rows_c, "spacy", "matches") == 2
+    assert metric(rows_c, "spacy", "match_rate") == pytest.approx(2 / 3)
+
+
+def test_task_c_no_answer_counts_as_a_miss(rows_c):
+    assert [metric(rows_c, "parser", name) for name in ("noun", "verb", "no_answer")] == [2, 0, 1]
+    assert metric(rows_c, "parser", "match_rate") == pytest.approx(1 / 3)
+
+
+def test_task_c_skips_a_tool_without_attachments(rows_c):
+    assert not [r for r in rows_c if r["tool"] == "hf"]
