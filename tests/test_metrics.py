@@ -10,7 +10,8 @@
 import pandas as pd
 import pytest
 
-from experiments.metrics import join, llm_deviation, outcome, rates, task_a
+from experiments.metrics import (aligned, join, llm_deviation, outcome, rates, task_a, task_b,
+                                 upos_confusion)
 
 TEST_SET = pd.DataFrame([
     {"id": "S1", "level": 1, "spanish_ok": True, "in_grammar": True},
@@ -124,3 +125,81 @@ def test_llm_deviation_rate_and_invalid_trees():
     assert metric(rows, "llm_zero", "deviation_rate") == 0.5          # accepts S3, not S4
     assert metric(rows, "llm_zero", "invalid_tree_rate") == 0.25      # only S2
     assert not [r for r in rows if r["tool"] == "parser"]
+
+
+# ---------- Task B: categories ----------
+# U1 and U2 are correct Spanish and have an expected upos (3 + 5 = 8 words); U3 does not.
+#
+#        expected                  parser   spacy                       hf
+#  U1 1  DET NOUN VERB             3/3      DET ADJ VERB: 2/3           3/3
+#  U2 3  DET NOUN VERB DET NOUN    null     6 labels: length mismatch   ADP for the 2nd DET: 4/5
+#  U3 2  null (not graded)         null     anything                    anything
+UPOS_SET = pd.DataFrame([
+    {"id": "U1", "level": 1, "upos": ["DET", "NOUN", "VERB"]},
+    {"id": "U2", "level": 3, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN"]},
+    {"id": "U3", "level": 2, "upos": None},
+]).assign(spanish_ok=True, in_grammar=True, ambiguous=False, attachment=None)
+
+
+def labels(tool: str, lists: list) -> list[dict]:
+    return [{"id": f"U{n}", "tool": tool, "accepted": None, "upos": value, "attachment": None}
+            for n, value in enumerate(lists, start=1)]
+
+
+UPOS_RESULTS = pd.DataFrame(
+    labels("parser", [["DET", "NOUN", "VERB"], None, None])
+    + labels("spacy", [["DET", "ADJ", "VERB"], ["DET", "NOUN", "VERB", "DET", "NOUN", "ADP"],
+                       ["DET", "NOUN"]])
+    + labels("hf", [["DET", "NOUN", "VERB"], ["DET", "NOUN", "VERB", "ADP", "NOUN"], ["X"]])
+    + labels("llm_zero", [None, None, None])
+)
+
+
+@pytest.fixture
+def rows_b():
+    return task_b(join(UPOS_SET, UPOS_RESULTS))
+
+
+@pytest.mark.parametrize("predicted, expected, result", [
+    (["DET", "NOUN"], ["DET", "VERB"], True),
+    (None, ["DET"], False),
+    (["DET", "NOUN", "ADP"], ["DET", "NOUN"], False),
+])
+def test_aligned_needs_one_label_per_word(predicted, expected, result):
+    assert aligned(predicted, expected) is result
+
+
+def test_task_b_counts_missing_output_as_errors(rows_b):
+    assert metric(rows_b, "parser", "accuracy") == 3 / 8
+    assert metric(rows_b, "parser", "coverage") == 1 / 2
+    assert metric(rows_b, "parser", "accuracy_covered") == 1.0
+
+
+def test_task_b_length_mismatch_counts_as_not_labeled(rows_b):
+    assert metric(rows_b, "spacy", "accuracy") == 2 / 8
+    assert metric(rows_b, "spacy", "accuracy_covered") == pytest.approx(2 / 3)
+    assert metric(rows_b, "spacy", "length_mismatch") == 1
+    assert metric(rows_b, "spacy", "coverage") == 1 / 2
+
+
+def test_task_b_by_level(rows_b):
+    assert metric(rows_b, "hf", "accuracy") == 7 / 8
+    assert metric(rows_b, "hf", "accuracy", level="3") == 4 / 5
+    assert metric(rows_b, "hf", "accuracy", level="1") == 1.0
+
+
+def test_task_b_ignores_sentences_without_expected_upos(rows_b):
+    assert not [r for r in rows_b if r["level"] == "2"]
+
+
+def test_task_b_skips_a_tool_without_labels(rows_b):
+    assert not [r for r in rows_b if r["tool"] == "llm_zero"]
+
+
+def test_upos_confusion_counts_expected_against_predicted():
+    table = upos_confusion(join(UPOS_SET, UPOS_RESULTS))
+    spacy = table[table["tool"] == "spacy"]
+    assert list(spacy.itertuples(index=False, name=None)) == [
+        ("spacy", "DET", "DET", 1), ("spacy", "NOUN", "ADJ", 1), ("spacy", "VERB", "VERB", 1)]
+    hf = table[table["tool"] == "hf"].set_index(["expected", "predicted"])["count"]
+    assert hf[("DET", "ADP")] == 1 and hf[("NOUN", "NOUN")] == 3

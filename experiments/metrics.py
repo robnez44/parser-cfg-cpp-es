@@ -137,3 +137,69 @@ def llm_deviation(joined: pd.DataFrame) -> list[dict]:
             rows.append(row("A", "", tool, level, "invalid_tree_rate",
                             ratio(invalid, len(group))))
     return rows
+
+
+# ---------- Task B: categories (UPOS) ----------
+
+def aligned(predicted: list[str] | None, expected: list[str]) -> bool:
+    """True if the tool labeled the sentence with one category per expected word.
+
+    No output and a list of another length are treated the same way: the
+    sentence counts as not labeled and every one of its words as an error.
+    """
+    return predicted is not None and len(predicted) == len(expected)
+
+
+def score_upos(answers: pd.DataFrame) -> pd.DataFrame:
+    """Per sentence: its words, how many the tool got right, and whether it labeled it."""
+    predicted_lists, expected_lists = answers["upos"], answers["upos_expected"]
+    labeled = [aligned(predicted, expected)
+               for predicted, expected in zip(predicted_lists, expected_lists)]
+    correct = [sum(p == e for p, e in zip(predicted, expected)) if ok else 0
+               for predicted, expected, ok in zip(predicted_lists, expected_lists, labeled)]
+    mismatch = [predicted is not None and not ok
+                for predicted, ok in zip(predicted_lists, labeled)]
+    words = expected_lists.map(len)
+    return answers.assign(words=words, labeled=labeled, correct=correct, mismatch=mismatch)
+
+
+def task_b(joined: pd.DataFrame) -> list[dict]:
+    """Word accuracy, accuracy over the labeled sentences, coverage and length mismatches.
+
+    Only sentences with an expected upos count (the ones that are correct Spanish).
+    A tool with upos = null in every sentence does not take part in task B.
+    """
+    rows = []
+    graded = joined[joined["upos_expected"].notna()]
+    for tool, answers in graded.groupby("tool", sort=False):
+        if answers["upos"].isna().all():
+            continue
+        scored = score_upos(answers)
+        for level, group in by_level(scored):
+            words = group["words"].sum()
+            covered_words = group.loc[group["labeled"], "words"].sum()
+            correct = group["correct"].sum()
+            values = {
+                "accuracy": ratio(correct, words),
+                "accuracy_covered": ratio(correct, covered_words),
+                "coverage": ratio(group["labeled"].sum(), len(group)),
+                "length_mismatch": int(group["mismatch"].sum()),
+            }
+            rows += [row("B", "", tool, level, metric, value) for metric, value in values.items()]
+    return rows
+
+
+def upos_confusion(joined: pd.DataFrame) -> pd.DataFrame:
+    """How many words of each expected category got each predicted category, per tool.
+
+    Only the labeled sentences enter: the ones without output are already in coverage.
+    Columns: tool, expected, predicted, count.
+    """
+    pairs = [(tool, e, p)
+             for tool, predicted, expected in zip(joined["tool"], joined["upos"],
+                                                  joined["upos_expected"])
+             if expected is not None and aligned(predicted, expected)
+             for p, e in zip(predicted, expected)]
+    table = pd.DataFrame(pairs, columns=["tool", "expected", "predicted"])
+    return (table.value_counts().rename("count").reset_index()
+            .sort_values(["tool", "expected", "predicted"], ignore_index=True))
