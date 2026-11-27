@@ -278,6 +278,9 @@ def test_write_leaves_an_empty_cell_for_an_undefined_rate(tmp_path):
 
     assert cell("parser", "spanish_ok", "3") == [""]
     assert cell("llm_zero", "in_grammar", "total") == ["0.333"]
+    vp = written[(written["tool"] == "parser") & (written["reference"] == "in_grammar")
+                 & (written["level"] == "total") & (written["metric"] == "VP")]
+    assert vp["value"].tolist() == ["1"]
     assert (tmp_path / "upos_confusion.csv").exists()
 
 

@@ -251,7 +251,9 @@ def compute(test_set: pd.DataFrame, results: pd.DataFrame) -> tuple[pd.DataFrame
     """Every metric in long format, and the upos confusion table."""
     joined = join(test_set, results)
     rows = task_a(joined) + llm_deviation(joined) + task_b(joined) + task_c(joined)
-    metrics = pd.DataFrame(rows, columns=COLUMNS)
+    # dtype=object keeps each value as it is: counts as int, rates as float, None empty.
+    # Without it pandas turns the column into float and 33 becomes 33.0.
+    metrics = pd.DataFrame(rows, columns=COLUMNS, dtype=object)
     rank = metrics["tool"].map(lambda tool: TOOLS.index(tool) if tool in TOOLS else len(TOOLS))
     metrics = (metrics.assign(rank=rank).sort_values(["task", "rank"], kind="stable")
                .drop(columns="rank").reset_index(drop=True))
@@ -265,8 +267,9 @@ def rounded(value, digits: int = DIGITS):
 
 def write(metrics: pd.DataFrame, confusion: pd.DataFrame, folder: Path = RESULTS) -> None:
     """results/metrics.csv and results/upos_confusion.csv. An empty cell is an undefined rate."""
-    metrics.assign(value=metrics["value"].map(rounded)).to_csv(folder / "metrics.csv",
-                                                                index=False)
+    values = pd.Series([rounded(value) for value in metrics["value"]], index=metrics.index,
+                       dtype=object)
+    metrics.assign(value=values).to_csv(folder / "metrics.csv", index=False)
     confusion.to_csv(folder / "upos_confusion.csv", index=False)
 
 
