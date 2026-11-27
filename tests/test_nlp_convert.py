@@ -6,8 +6,9 @@ head is the index of the token each one depends on; the root points to itself.
 
 import pytest
 
-from experiments.run_nlp import (agreement_errors, attachment_of, clash, convert_spacy,
-                                 without_final_period)
+from experiments.run_nlp import (agreement_errors, attachment_of, chosen_tools, clash,
+                                 convert_hf, convert_spacy, first_piece_labels,
+                                 without_final_period, words_of)
 
 
 def tok(text: str, pos: str, dep: str, head: int, **morph) -> dict:
@@ -149,3 +150,42 @@ def test_convert_spacy_keeps_the_categories_of_spacy():
     tokens = [tok("los", "DET", "det", 1, Number="Plur"), tok("perro", "PROPN", "nsubj", 2),
               tok("duerme", "VERB", "ROOT", 2, Number="Sing")]
     assert convert_spacy("L2-16", tokens)["upos"] == ["DET", "PROPN", "VERB"]
+
+
+# ---------- HuggingFace ----------
+def test_words_of_splits_without_the_final_period():
+    assert words_of("el perro duerme.") == ["el", "perro", "duerme"]
+    assert words_of("el perro duerme") == ["el", "perro", "duerme"]
+
+
+def test_first_piece_labels_keeps_one_label_per_word():
+    # [CLS] el niño corre rápida ##mente [SEP]: "rápidamente" is cut in two pieces
+    word_ids = [None, 0, 1, 2, 3, 3, None]
+    label_ids = [0, 6, 7, 15, 3, 1, 0]
+    id2label = {0: "O", 1: "ADJ", 3: "ADV", 6: "DET", 7: "NOUN", 15: "VERB"}
+    assert first_piece_labels(word_ids, label_ids, id2label) == ["DET", "NOUN", "VERB", "ADV"]
+
+
+def test_convert_hf_takes_part_only_in_task_b():
+    line = convert_hf("L3-02", ["DET", "NOUN", "CONJ", "DET", "NOUN", "VERB"])
+    assert line == {
+        "id": "L3-02", "tool": "hf", "accepted": None,
+        "upos": ["DET", "NOUN", "CCONJ", "DET", "NOUN", "VERB"],
+        "attachment": None, "tree": None, "error": None,
+    }
+
+
+def test_convert_hf_renames_only_conj():
+    assert convert_hf("X", ["PROPN", "AUX", "CONJ"])["upos"] == ["PROPN", "AUX", "CCONJ"]
+
+
+# ---------- Command line ----------
+@pytest.mark.parametrize("argv, tools", [([], ["spacy", "hf"]), (["hf"], ["hf"]),
+                                         (["spacy", "hf"], ["spacy", "hf"])])
+def test_chosen_tools_defaults_to_both(argv, tools):
+    assert chosen_tools(argv) == tools
+
+
+def test_chosen_tools_rejects_an_unknown_tool():
+    with pytest.raises(SystemExit):
+        chosen_tools(["nltk"])
