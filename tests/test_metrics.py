@@ -10,8 +10,8 @@
 import pandas as pd
 import pytest
 
-from experiments.metrics import (aligned, join, llm_deviation, outcome, rates, task_a, task_b,
-                                 task_c, upos_confusion)
+from experiments.metrics import (aligned, compute, join, llm_deviation, outcome, rates, rounded,
+                                 summary, task_a, task_b, task_c, upos_confusion, write)
 
 TEST_SET = pd.DataFrame([
     {"id": "S1", "level": 1, "spanish_ok": True, "in_grammar": True},
@@ -252,3 +252,37 @@ def test_task_c_no_answer_counts_as_a_miss(rows_c):
 
 def test_task_c_skips_a_tool_without_attachments(rows_c):
     assert not [r for r in rows_c if r["tool"] == "hf"]
+
+
+# ---------- Output ----------
+def test_compute_orders_the_tools_as_in_the_tables():
+    metrics, _ = compute(TEST_SET, RESULTS)
+    task_a_tools = list(dict.fromkeys(metrics.loc[metrics["task"] == "A", "tool"]))
+    assert task_a_tools == ["parser", "llm_zero"]
+
+
+@pytest.mark.parametrize("value, result", [(1 / 3, 0.333), (2, 2), (None, None), (0.5, 0.5)])
+def test_rounded_only_touches_rates(value, result):
+    assert rounded(value) == result
+
+
+def test_write_leaves_an_empty_cell_for_an_undefined_rate(tmp_path):
+    metrics, confusion = compute(TEST_SET, RESULTS)
+    write(metrics, confusion, folder=tmp_path)
+    written = pd.read_csv(tmp_path / "metrics.csv", keep_default_na=False, dtype=str)
+
+    def cell(tool, reference, level):
+        chosen = written[(written["tool"] == tool) & (written["reference"] == reference)
+                         & (written["level"] == level) & (written["metric"] == "precision")]
+        return chosen["value"].tolist()
+
+    assert cell("parser", "spanish_ok", "3") == [""]
+    assert cell("llm_zero", "in_grammar", "total") == ["0.333"]
+    assert (tmp_path / "upos_confusion.csv").exists()
+
+
+def test_summary_marks_a_task_the_tool_does_not_do():
+    metrics, _ = compute(TEST_SET, RESULTS)
+    lines = summary(metrics).splitlines()
+    assert lines[0].split()[:3] == ["A", "gram", "precisión"]
+    assert "—" in next(line for line in lines if line.startswith("parser"))

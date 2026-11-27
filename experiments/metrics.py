@@ -231,3 +231,67 @@ def task_c(joined: pd.DataFrame) -> list[dict]:
             values["match_rate"] = ratio(matches, len(group))
             rows += [row("C", "", tool, level, metric, value) for metric, value in values.items()]
     return rows
+
+
+# ---------- Output ----------
+
+DIGITS = 3
+SUMMARY = {                                  # column in the terminal: (task, reference, metric)
+    "A gram precisión": ("A", "in_grammar", "precision"),
+    "A gram recall": ("A", "in_grammar", "recall"),
+    "A gram rechazo": ("A", "in_grammar", "correct_rejection"),
+    "A español recall": ("A", "spanish_ok", "recall"),
+    "B exactitud": ("B", "", "accuracy"),
+    "B exactitud cubiertas": ("B", "", "accuracy_covered"),
+    "C acierto": ("C", "", "match_rate"),
+}
+
+
+def compute(test_set: pd.DataFrame, results: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Every metric in long format, and the upos confusion table."""
+    joined = join(test_set, results)
+    rows = task_a(joined) + llm_deviation(joined) + task_b(joined) + task_c(joined)
+    metrics = pd.DataFrame(rows, columns=COLUMNS)
+    rank = metrics["tool"].map(lambda tool: TOOLS.index(tool) if tool in TOOLS else len(TOOLS))
+    metrics = (metrics.assign(rank=rank).sort_values(["task", "rank"], kind="stable")
+               .drop(columns="rank").reset_index(drop=True))
+    return metrics, upos_confusion(joined)
+
+
+def rounded(value, digits: int = DIGITS):
+    """Round the rates for the CSV. Counts and empty cells stay as they are."""
+    return round(value, digits) if isinstance(value, float) else value
+
+
+def write(metrics: pd.DataFrame, confusion: pd.DataFrame, folder: Path = RESULTS) -> None:
+    """results/metrics.csv and results/upos_confusion.csv. An empty cell is an undefined rate."""
+    metrics.assign(value=metrics["value"].map(rounded)).to_csv(folder / "metrics.csv",
+                                                                index=False)
+    confusion.to_csv(folder / "upos_confusion.csv", index=False)
+
+
+def summary(metrics: pd.DataFrame) -> str:
+    """The main numbers of each tool, in total, as a table for the terminal."""
+    total = metrics[metrics["level"] == "total"]
+    columns = {}
+    for name, (task, reference, metric) in SUMMARY.items():
+        chosen = total[(total["task"] == task) & (total["reference"] == reference)
+                       & (total["metric"] == metric)]
+        columns[name] = chosen.set_index("tool")["value"]
+    table = pd.DataFrame(columns).reindex([t for t in TOOLS if t in set(metrics["tool"])])
+    return table.astype(float).round(DIGITS).to_string(na_rep="—")
+
+
+def main() -> int:
+    test_set, results = read_jsonl(TEST_SET), load_results()
+    metrics, confusion = compute(test_set, results)
+    write(metrics, confusion)
+    tools = ", ".join(t for t in TOOLS if t in set(results["tool"]))
+    print(f"Herramientas: {tools}")
+    print(summary(metrics))
+    print("\nEscrito: results/metrics.csv y results/upos_confusion.csv")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
