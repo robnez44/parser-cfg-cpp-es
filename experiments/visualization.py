@@ -1,8 +1,9 @@
 """Figures of the comparison (CONTRATO_FASE2.md, section 9).
 
 Reads results/metrics.csv, written by experiments/metrics.py, and draws the
-figures in figures/. It does not compute any metric: every number comes from
-that file. Each run deletes the old PNG files of figures/ and draws them again.
+figures in figures/png/ (GitHub and the notebook) and figures/pdf/ (the LaTeX
+report). It does not compute any metric: every number comes from
+that file. Each run deletes the old figures and draws them again.
 
     uv run python -m experiments.metrics          # first the numbers
     uv run python -m experiments.visualization    # then the figures
@@ -342,37 +343,47 @@ def figure_makers(metrics: pd.DataFrame, expected: dict[str, int]) -> dict:
     }
 
 
+FORMATS = ("png", "pdf")     # PNG for GitHub and the notebook, PDF (vector) for the LaTeX report
+                             # each format in its own folder: figures/png/ and figures/pdf/
+
+
 def save_figures(metrics: pd.DataFrame, expected: dict[str, int],
                  folder: Path = FIGURES) -> list[Path]:
-    """Delete the old PNG files of the folder and draw every figure again.
+    """Delete the old figures and draw every figure again, in figures/png/ and figures/pdf/.
 
-    The folder only holds generated figures, so deleting its PNG files loses
-    nothing, and a figure that was renamed does not stay behind. matplotlib is
-    imported here, and the Agg backend draws to files without opening a window.
+    Those folders only hold generated figures, so deleting their files loses
+    nothing, and a figure that was renamed does not stay behind. The PDF
+    is vector: in LaTeX it stays sharp at any size, and fonttype 42 embeds the
+    fonts as TrueType so the text in it stays text. matplotlib is imported here,
+    and the Agg backend draws to files without opening a window.
     """
     import matplotlib
 
     matplotlib.use("Agg")
+    matplotlib.rcParams["pdf.fonttype"] = 42
     import matplotlib.pyplot as plt
 
-    folder.mkdir(exist_ok=True)
-    for old in folder.glob("*.png"):
-        old.unlink()
+    for extension in FORMATS:
+        (folder / extension).mkdir(parents=True, exist_ok=True)
+        for old in (folder / extension).glob(f"*.{extension}"):
+            old.unlink()
     saved = []
     for name, draw in figure_makers(metrics, expected).items():
         fig = draw()
-        path = folder / f"{name}.png"
-        fig.savefig(path, dpi=200, facecolor="white")
+        for extension in FORMATS:
+            path = folder / extension / f"{name}.{extension}"
+            fig.savefig(path, dpi=200, facecolor="white")
+            saved.append(path)
         plt.close(fig)
-        saved.append(path)
     return saved
 
 
 def main() -> int:
     saved = save_figures(load_metrics(), expected_attachments())
-    print(f"{len(saved)} gráficas en figures/:")
-    for path in saved:
-        print(f"  {path.name}")
+    names = sorted({path.stem for path in saved})
+    print(f"{len(names)} gráficas en figures/png/ y figures/pdf/:")
+    for name in names:
+        print(f"  {name}")
     return 0
 
 

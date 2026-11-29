@@ -64,11 +64,14 @@ def test_expected_attachments_counts_only_ambiguous_sentences(tmp_path):
 
 def test_save_figures_draws_every_figure_and_removes_old_ones(metrics, tmp_path):
     folder = tmp_path / "figures"
-    folder.mkdir()
-    (folder / "renamed_long_ago.png").write_bytes(b"old")
+    for extension in ("png", "pdf"):
+        (folder / extension).mkdir(parents=True)
+        (folder / extension / f"renamed_long_ago.{extension}").write_bytes(b"old")
     (folder / "notes.txt").write_text("not a figure", encoding="utf-8")
     saved = save_figures(metrics, {"noun": 0, "verb": 1}, folder=folder)
-    expected = {f"{name}.png" for name in figure_makers(metrics, {})}
-    assert {path.name for path in folder.glob("*.png")} == expected
+    names = figure_makers(metrics, {})
+    for extension in ("png", "pdf"):
+        assert ({path.name for path in (folder / extension).iterdir()}
+                == {f"{name}.{extension}" for name in names})
     assert all(path.stat().st_size > 0 for path in saved)
     assert (folder / "notes.txt").exists()
