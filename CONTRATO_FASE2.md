@@ -237,13 +237,15 @@ Para el parser, `upos` sale del lexicón cuando acepta la oración, y es `null` 
 
 ## 9. Métricas
 
-Dueño: P4. Script: `experiments/metrics.py`, que lee `data/test_set.jsonl` y todos los `results/*.jsonl` y escribe `results/metrics.csv`, `results/upos_confusion.csv` y las gráficas en `figures/`. Se corre con `uv run python -m experiments.metrics`; cada corrida reescribe los archivos desde cero, y con los mismos datos da siempre los mismos números.
+Dueño: P4. Script: `experiments/metrics.py`, que lee `data/test_set.jsonl` y todos los `results/*.jsonl` y escribe `results/metrics.csv` y `results/upos_confusion.csv`. Se corre con `uv run python -m experiments.metrics`; cada corrida reescribe los archivos desde cero, y con los mismos datos da siempre los mismos números. Las gráficas las dibuja aparte `experiments/visualization.py` (abajo).
 
 - **`results/metrics.csv`** está en formato largo, un número por fila, con las columnas `task`, `reference`, `tool`, `level`, `metric` y `value`. `level` es `total`, `1`, `2` o `3`. `reference` es `in_grammar` o `spanish_ok` en las métricas de la Tarea A que dependen de la referencia, y queda vacía en las demás.
 - Las tasas van redondeadas a 3 decimales, y los conteos son enteros. Una tasa indefinida (0 entre 0) queda como celda vacía, no como 0; en las tablas se muestra como "—".
 - **Sin respuesta.** Una herramienta con `null` en **todas** las oraciones de una tarea no participa en esa tarea, y la tabla lo indica. Si tiene `null` solo en **algunas**, cada una cuenta como error y se reporta la cobertura de esa tarea.
 - Antes de calcular, el script revisa que cada herramienta tenga resultado para todas las oraciones del set.
 - Los cálculos viven en `metrics.py` y tienen pruebas. El notebook `experiments/analysis.ipynb` usa esas funciones para mostrar las tablas y las gráficas; no calcula nada por su cuenta.
+- **Gráficas.** `experiments/visualization.py` lee `results/metrics.csv` (no recalcula nada) y dibuja 7 PNG en `figures/`: la Tarea A contra cada referencia, la Tarea A por nivel, las matrices de confusión contra cada referencia, la Tarea B y la Tarea C. Se corre con `uv run python -m experiments.visualization`, después de `metrics.py`. Cada corrida borra los PNG de `figures/` y los dibuja de nuevo.
+- Las gráficas son para un lector que no participó: barras agrupadas con el valor escrito sobre cada barra, cada herramienta con el mismo nombre y el mismo color en todas las figuras (paleta validada para daltonismo), y cada métrica explicada en palabras. La Tarea A por nivel es una fila de tres gráficas, una por nivel. La Tarea C, el reparto de 6 oraciones, va en barras apiladas.
 
 ### Tarea A: aceptar o rechazar
 
@@ -356,6 +358,7 @@ Lo nuevo de la Fase 2:
 │   ├── run_parser.py             P2
 │   ├── run_nlp.py                P4
 │   ├── metrics.py                P4
+│   ├── visualization.py          P4 (gráficas desde results/metrics.csv)
 │   ├── analysis.ipynb            P4 (muestra los resultados; los cálculos están en metrics.py)
 │   ├── classify_errors.py        P3
 │   ├── run_llm.py                P5
