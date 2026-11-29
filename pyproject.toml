@@ -29,5 +29,6 @@ es-core-news-md = { url = "https://github.com/explosion/spacy-models/releases/do
 
 [dependency-groups]
 dev = [
+    "jupyter>=1.1.1",
     "pytest>=9.2.0",
 ]
