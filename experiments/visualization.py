@@ -40,9 +40,12 @@ NAMES = {                                       # what the reader sees instead o
     "llm_zero": "LLM\nsin ejemplos",
     "llm_few": "LLM\ncon ejemplos",
 }
-COLORS = {                                      # validated palette, one fixed color per tool
-    "parser": "#257de0", "spacy": "#f47230", "hf": "#00b894",
-    "llm_zero": "#f2a600", "llm_few": "#ee7fac",
+# palette of validate_palette.js, one fixed color per tool. The LLM without examples
+# is blue so it contrasts with the pink of the LLM with examples, and the parser is
+# green so no two tools share a color.
+COLORS = {
+    "parser": "#008a17", "spacy": "#f47230", "hf": "#00b894",
+    "llm_zero": "#257de0", "llm_few": "#ee7fac",
 }
 ATTACHMENTS = {                                 # task C: label and color of each answer
     "noun": ("Al sustantivo", "#6a4ce2"),
@@ -193,11 +196,12 @@ def grouped_bars(ax, groups: list[str], tools: list[str], values: dict,
     import numpy as np
 
     vertical = paper and len(tools) >= 3
-    width = 0.8 / len(tools)
+    width = 0.8 / len(tools)           # the space of each tool in a group
     for index, tool in enumerate(tools):
         xs = np.arange(len(groups)) + (index - (len(tools) - 1) / 2) * width
         heights = [values[(group, tool)] for group in groups]
-        ax.bar(xs, [height or 0 for height in heights], width=width, color=COLORS[tool],
+        # each bar fills 85% of its space, so a small gap separates neighbor bars
+        ax.bar(xs, [height or 0 for height in heights], width=width * 0.85, color=COLORS[tool],
                edgecolor="white", linewidth=0.6 if paper else 1.5)
         for x, height in zip(xs, heights):
             text = "—" if height is None else f"{height:.2f}"
