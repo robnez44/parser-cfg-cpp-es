@@ -5,9 +5,9 @@ exist, results/cost.csv and results/scaling.csv, written by experiments/cost.py.
 It does not compute any metric: every number comes from those files. Each run
 deletes the old figures and draws them again, in two versions:
 
-- figures/png/: for the screen (GitHub and the notebook), large and with the
+- docs/informe/figures/png/: for the screen (GitHub and the notebook), large and with the
   title and subtitle drawn in.
-- figures/pdf/: for the IEEE paper, at the exact width of one column (3.5 in)
+- docs/informe/figures/pdf/: for the IEEE paper, at the exact width of one column (3.5 in)
   or of the page (7.16 in), with 8 point text in a Times-like font and no title,
   because in the paper the title goes in the LaTeX caption.
 
@@ -29,7 +29,7 @@ TEST_SET = ROOT / "data" / "test_set.jsonl"
 METRICS = ROOT / "results" / "metrics.csv"
 COST = ROOT / "results" / "cost.csv"            # written by experiments/cost.py
 SCALING = ROOT / "results" / "scaling.csv"      # written by experiments/cost.py
-FIGURES = ROOT / "figures"
+FIGURES = ROOT / "docs" / "informe" / "figures"   # next to the LaTeX report
 
 TOOLS = ["parser", "spacy", "hf", "llm_zero", "llm_few"]
 LLM_TOOLS = {"llm_zero", "llm_few"}
@@ -598,7 +598,7 @@ def main() -> int:
     saved = save_figures(load_metrics(), expected_attachments(), cost=load_optional(COST),
                          scaling=load_optional(SCALING))
     names = sorted({path.stem for path in saved})
-    print(f"{len(names)} gráficas: figures/png/ (pantalla) y figures/pdf/ (paper IEEE):")
+    print(f"{len(names)} gráficas en docs/informe/figures/: png/ (pantalla) y pdf/ (paper IEEE):")
     for name in names:
         print(f"  {name}")
     return 0
