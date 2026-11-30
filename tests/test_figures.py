@@ -10,9 +10,10 @@ import pandas as pd
 import pytest
 
 from experiments.metrics import compute, write
-from experiments.visualization import (expected_attachments, figure_makers, load_metrics,
-                                       load_optional, milliseconds, save_figures, times_slower,
-                                       tools_in, value_of)
+from experiments.visualization import (COLUMN, PAGE, expected_attachments, figure_makers,
+                                       figure_task_a, font, load_metrics, load_optional,
+                                       milliseconds, save_figures, times_slower, tools_in,
+                                       value_of)
 
 TEST_SET = pd.DataFrame([
     {"id": "S1", "level": 1, "spanish_ok": True, "in_grammar": True,
@@ -116,3 +117,28 @@ def test_save_figures_draws_cost_and_scaling(metrics, tmp_path):
     saved = save_figures(metrics, {"noun": 0, "verb": 1}, folder=tmp_path, cost=COST,
                          scaling=SCALING)
     assert {"cost_time.png", "scaling.pdf"} <= {path.name for path in saved}
+
+
+# ---------- Paper (IEEE) ----------
+def test_font_keeps_the_screen_size_and_shrinks_to_8_points_in_the_paper():
+    assert font(14, paper=False) == 14
+    assert (font(14, True), font(10, True), font(7, True)) == (9, 8, 7)
+
+
+def test_paper_figures_have_the_width_of_a_column_or_the_page(metrics):
+    import matplotlib.pyplot as plt
+
+    widths = {name: draw().get_figwidth()
+              for name, draw in figure_makers(metrics, {"noun": 0, "verb": 1}, paper=True).items()}
+    plt.close("all")
+    assert set(widths.values()) <= {COLUMN, PAGE}
+    assert widths["task_a_spanish"] == COLUMN and widths["task_a_by_level"] == PAGE
+
+
+def test_only_the_screen_version_draws_the_title(metrics):
+    import matplotlib.pyplot as plt
+
+    screen = figure_task_a(metrics, "in_grammar")
+    paper = figure_task_a(metrics, "in_grammar", paper=True)
+    assert screen.get_suptitle() and not paper.get_suptitle()
+    plt.close("all")
