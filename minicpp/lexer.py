@@ -1,6 +1,6 @@
 """Lexer for the C++ subset: turns source code into a list of tokens.
 
-Every token is described by a regular expression (same tables as docs/tokens.md).
+Every token is described by a regular expression (same tables as docs/fase1/tokens.md).
 At each position the lexer keeps the longest match, and on a tie the first
 rule wins, so a valid token beats an error pattern of the same length.
 """

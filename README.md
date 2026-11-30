@@ -12,7 +12,7 @@ En la Fase 1 implementamos en Python las tres primeras etapas de un compilador p
 | Parser | `minicpp/parser.py` | Que los tokens sigan la gramática de `grammars/cpp.gram` | Libre de contexto (tipo 2) |
 | Analizador semántico | `minicpp/semantic.py` | Declaraciones, ámbitos y tipos, que una gramática libre de contexto no puede revisar | Sensible al contexto (tipo 1) |
 
-El subconjunto de C++ está descrito en [docs/especificacion_subconjunto.md](docs/especificacion_subconjunto.md), y la definición formal de los tokens, con sus expresiones regulares y autómatas, en [docs/tokens.md](docs/tokens.md). Las decisiones del grupo y la forma en que se conectan los módulos están en [CONTRATO.md](CONTRATO.md).
+El subconjunto de C++ está descrito en [docs/fase1/especificacion_subconjunto.md](docs/fase1/especificacion_subconjunto.md), y la definición formal de los tokens, con sus expresiones regulares y autómatas, en [docs/fase1/tokens.md](docs/fase1/tokens.md). Las decisiones del grupo y la forma en que se conectan los módulos están en [CONTRATO.md](CONTRATO.md).
 
 ## Instalación
 
@@ -98,7 +98,7 @@ Los programas de prueba completos están en `cases/valid/` y `cases/invalid/`. L
 | `grammars/` | Gramática del subconjunto (`cpp.gram`, y `cpp.bnf` en la notación de clase) y gramáticas de prueba del verificador |
 | `cases/` | Programas válidos e inválidos para probar las tres etapas |
 | `tests/` | Pruebas con pytest |
-| `docs/` | Especificación del subconjunto, de los tokens y de las reglas semánticas |
+| `docs/` | Fase 2: secciones del informe en `docs/informe/`. Fase 1, en `docs/fase1/`: especificación del subconjunto, tokens, reglas semánticas y análisis formal |
 
 ## Reflexión: lo que una gramática libre de contexto no puede revisar
 
@@ -122,7 +122,7 @@ Cada sentencia tiene la forma correcta, así que la gramática no tiene nada que
 
 Para mostrar que una regla no cabe en una CFG, la reducimos a un lenguaje formal que ya se sabe que no es libre de contexto. Los dos casos clásicos vienen de Aho et al., *Compiladores*, sección 4.3.5.
 
-**Declarar antes de usar (S1, S2 y S5).** Si quitamos todo lo demás, un programa que declara una variable y después la usa tiene la forma $wcw$: la primera $w$ es el nombre en la declaración, $c$ es lo que hay en medio y la segunda $w$ es el uso, que tiene que ser exactamente el mismo nombre. El lenguaje $\{wcw \mid w \in \{a, b\}^*\}$ no es libre de contexto. La intuición está en la pila: el parser puede guardar $w$ mientras la lee, pero al sacarla la recibe al revés. Con eso puede comparar $w$ con su reverso, como en un palíndromo, pero no con $w$ en el mismo orden. Y como los nombres pueden tener cualquier largo, tampoco se resuelve escribiendo una regla por cada nombre posible. La demostración con el lema de bombeo, para $\{ww\}$, que es el mismo caso sin el separador, está en [docs/informe/p4_analisis_formal.md](docs/informe/p4_analisis_formal.md), sección 3.3.
+**Declarar antes de usar (S1, S2 y S5).** Si quitamos todo lo demás, un programa que declara una variable y después la usa tiene la forma $wcw$: la primera $w$ es el nombre en la declaración, $c$ es lo que hay en medio y la segunda $w$ es el uso, que tiene que ser exactamente el mismo nombre. El lenguaje $\{wcw \mid w \in \{a, b\}^*\}$ no es libre de contexto. La intuición está en la pila: el parser puede guardar $w$ mientras la lee, pero al sacarla la recibe al revés. Con eso puede comparar $w$ con su reverso, como en un palíndromo, pero no con $w$ en el mismo orden. Y como los nombres pueden tener cualquier largo, tampoco se resuelve escribiendo una regla por cada nombre posible. La demostración con el lema de bombeo, para $\{ww\}$, que es el mismo caso sin el separador, está en [docs/fase1/informe/analisis_formal.md](docs/fase1/informe/analisis_formal.md), sección 3.3.
 
 **Cantidad de argumentos (S6).** Con dos funciones, una de $n$ parámetros y otra de $m$, y después una llamada a cada una:
 

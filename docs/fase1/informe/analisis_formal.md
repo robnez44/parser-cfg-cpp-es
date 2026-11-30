@@ -133,7 +133,7 @@ C++ completo tampoco es libre de contexto, por dos razones que se prueban igual 
 - La sentencia `a * b;` es una declaración de puntero si `a` es un tipo y una multiplicación si `a` es una variable. La gramática sola no lo decide.
 - «Declarar antes de usar» exige que el identificador usado sea **idéntico** al declarado, sea cual sea su longitud. Intersectado con el lenguaje regular `int w1; w2 = 1;`, queda esencialmente { ww }, que no es libre de contexto.
 
-El subconjunto del proyecto deja estas reglas **fuera del parser**: no hace análisis semántico, así que no revisa tipos ni declaraciones. Es una decisión consciente de diseño y se declara en `docs/especificacion_subconjunto.md`.
+El subconjunto del proyecto deja estas reglas **fuera del parser**: no hace análisis semántico, así que no revisa tipos ni declaraciones. Es una decisión consciente de diseño y se declara en `docs/fase1/especificacion_subconjunto.md`.
 
 **Nota sobre el lado izquierdo de una asignación.** `CONTRATO.md` presenta como «restricción de contexto» la revisión de que el lado izquierdo de `=`, `+=` y el operando de `++` sea una variable. Conviene corregir esa etiqueta en el informe: exigir que el lado izquierdo sea un identificador **sí se puede escribir con una CFG** (por ejemplo, `AssignExpr -> ID AssignOp AssignExpr | OrExpr`). Lo que se pierde al hacerlo es la propiedad **LL(1)**, porque `ID` pasa a ser prefijo común de dos alternativas; es decir, el límite es el de LL(1) con un solo token de adelanto, no el de las gramáticas libres de contexto. Esta distinción es justo la de la sección 3: un conflicto LL(1) frente a un fenómeno que no es libre de contexto.
 

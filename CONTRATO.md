@@ -45,7 +45,7 @@ Decidimos entregar en la Fase 1 las tres etapas de un compilador: lexer, parser 
 | 8 | `cin` y `cout` | Sentencias propias. Después de `<<` va una expresión aditiva o `endl`; después de `>>` va solo un identificador |
 | 9 | Errores | Léxicos y sintácticos: se reporta el primero y el análisis se detiene. Semánticos: se reportan todos, ordenados por línea. La recuperación en modo pánico del parser solo se hace si queda tiempo |
 | 10 | Herramientas | uv, Python 3.12, pytest, NLTK para dibujar el árbol, GitHub |
-| 11 | Docente | `docs/especificacion_subconjunto.md` describe el subconjunto; se le comparte junto con el repositorio |
+| 11 | Docente | `docs/fase1/especificacion_subconjunto.md` describe el subconjunto; se le comparte junto con el repositorio |
 | 12 | Forma del árbol | El árbol sigue exactamente la BNF de `grammars/cpp.gram`, con los no terminales `...Tail` y las hojas ε |
 | 13 | Idioma | Código en inglés; documentación y mensajes al usuario en español (sección 3) |
 | 14 | Etapas | El programa pasa por lexer, parser y semántico, en ese orden. Si una etapa falla, las siguientes no corren |
@@ -91,7 +91,7 @@ class Token:
 
 El lexer expone `tokenize(code: str) -> list[Token]`. La lista termina siempre con un token `EOF` de lexema vacío.
 
-La especificación formal de los tokens (actividad A1) va en `docs/tokens.md`: una expresión regular por tipo de token y el autómata finito de identificadores y números. Esa misma tabla de expresiones regulares es la que usa `lexer.py`, así que lo que se muestra en el video es lo que corre.
+La especificación formal de los tokens (actividad A1) va en `docs/fase1/tokens.md`: una expresión regular por tipo de token y el autómata finito de identificadores y números. Esa misma tabla de expresiones regulares es la que usa `lexer.py`, así que lo que se muestra en el video es lo que corre.
 
 ### Tipos de token
 
@@ -143,7 +143,7 @@ Dueño: P4.
 - `EOF` no se escribe en la gramática: el verificador lo usa como `$`.
 - Las líneas que empiezan con `#` son comentarios.
 
-El verificador ya está hecho (rama `feat/verifier`, 46 pruebas) y confirma que la gramática tiene un solo conflicto, `M[ElsePart, ELSE]`. El enunciado nuevo no lo pide, pero se queda en el repositorio: respalda que el parser es LL(1) y su análisis formal (`docs/informe/p4_analisis_formal.md`) sirve para la reflexión del README. Se corre con `uv run python -m verifier grammars/cpp.gram`.
+El verificador ya está hecho (rama `feat/verifier`, 46 pruebas) y confirma que la gramática tiene un solo conflicto, `M[ElsePart, ELSE]`. El enunciado nuevo no lo pide, pero se queda en el repositorio: respalda que el parser es LL(1) y su análisis formal (`docs/fase1/informe/analisis_formal.md`) sirve para la reflexión del README. Se corre con `uv run python -m verifier grammars/cpp.gram`.
 
 ## 6. Gramática del subconjunto
 
@@ -460,10 +460,10 @@ Todo el grupo usa uv en lugar de `pip` y `venv`. uv crea el entorno virtual, ins
 | Persona | Del PDF | Construye | Sus pruebas | Parte del video |
 |---|---|---|---|---|
 | P1 | O2, O3; A3, A6 | Esqueleto y recorrido de `semantic.py`; reglas S6, S7 y S8; `analyze()` que une las tres etapas; reflexión del README sobre lo que no cabe en una CFG | `test_semantic_functions.py` | Cómo el árbol del parser llega al semántico (30 s) y la reflexión final (1 min) |
-| P2 | O1; A1, A2 | `lexer.py` con la tabla de expresiones regulares; `docs/tokens.md` con las expresiones y los autómatas; línea de comandos con `--tokens` y `--tree`; visualización del árbol; README (instalación y uso) | `test_lexer.py`: cada tipo de token y casos borde (`>>` frente a `> >`, `<=`, comentarios y cadenas sin cerrar) | Diseño del lexer y demo con entradas válidas y con errores léxicos (3-4 min) |
+| P2 | O1; A1, A2 | `lexer.py` con la tabla de expresiones regulares; `docs/fase1/tokens.md` con las expresiones y los autómatas; línea de comandos con `--tokens` y `--tree`; visualización del árbol; README (instalación y uso) | `test_lexer.py`: cada tipo de token y casos borde (`>>` frente a `> >`, `<=`, comentarios y cadenas sin cerrar) | Diseño del lexer y demo con entradas válidas y con errores léxicos (3-4 min) |
 | P3 | A4, A5; E2, E3 | Programas de `cases/` para las tres etapas y `test_cases.py`; programas del video; guion por minutos y control del tiempo | `test_cases.py` | Presentación del subconjunto y de la especificación de tokens (1-2 min) |
-| P4 | O2; A3 | `symbols.py`; reglas S1, S2 y S5 en su sección de `semantic.py`; `docs/reglas_semanticas.md` junto con P5 | `test_symbols.py` y `test_semantic_scopes.py` | Tabla de símbolos y ámbitos, con demo de variables no declaradas y redeclaradas (1.5 min) |
-| P5 | O2; A3 | `type_of()` y reglas S3, S4 y S9 en su sección de `semantic.py`; `docs/reglas_semanticas.md` junto con P4; edición del video | `test_semantic_types.py` | Reglas de tipos, con demo de errores de tipos (1.5 min) |
+| P4 | O2; A3 | `symbols.py`; reglas S1, S2 y S5 en su sección de `semantic.py`; `docs/fase1/reglas_semanticas.md` junto con P5 | `test_symbols.py` y `test_semantic_scopes.py` | Tabla de símbolos y ámbitos, con demo de variables no declaradas y redeclaradas (1.5 min) |
+| P5 | O2; A3 | `type_of()` y reglas S3, S4 y S9 en su sección de `semantic.py`; `docs/fase1/reglas_semanticas.md` junto con P4; edición del video | `test_semantic_types.py` | Reglas de tipos, con demo de errores de tipos (1.5 min) |
 
 Tiempo total del video: unos 9 minutos y medio. Si algo se alarga, se recorta la demo del lexer, nunca la reflexión.
 

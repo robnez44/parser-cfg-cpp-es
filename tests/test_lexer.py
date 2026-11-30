@@ -6,7 +6,7 @@ from minicpp.errors import LexicalError
 from minicpp.lexer import ERROR_RULES, IGNORED_RULES, TOKEN_RULES, tokenize
 from minicpp.tokens import KEYWORDS, Token
 
-TOKENS_DOC = Path(__file__).parent.parent / "docs" / "tokens.md"
+TOKENS_DOC = Path(__file__).parent.parent / "docs" / "fase1" / "tokens.md"
 
 
 def types(code: str) -> list[str]:
@@ -320,7 +320,7 @@ int factorial(int n) {
 # ---------- Rule tables ----------
 
 def rules_in_doc() -> list[tuple[str, str]]:
-    """Read the "NAME  pattern" lines of the plain code blocks in docs/tokens.md.
+    """Read the "NAME  pattern" lines of the plain code blocks in docs/fase1/tokens.md.
 
     Blocks with a language (```mermaid) are diagrams and are skipped.
     """

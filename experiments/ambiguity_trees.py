@@ -12,7 +12,7 @@ project gets one tree because it decides in NpTail: it never tries the other.
 
     uv run python -m experiments.ambiguity_trees
 
-prints the trees and writes the two drawings to docs/informe/fase2/figures/.
+prints the trees and writes the two drawings to docs/informe/figures/.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ from verifier.grammar import Grammar, read_grammar
 ROOT = Path(__file__).resolve().parent.parent
 GRAMMARS = ROOT / "grammars"
 LEXICON_PATH = ROOT / "spanish" / "lexicon.tsv"
-FIGURES = ROOT / "docs" / "informe" / "fase2" / "figures"
+FIGURES = ROOT / "docs" / "informe" / "figures"
 
 AMBIGUOUS_SENTENCE = "el maestro lee la carta en la casa"
 

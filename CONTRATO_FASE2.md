@@ -371,7 +371,8 @@ Lo nuevo de la Fase 2:
 ├── logs/llm/                     P5
 ├── results/                      los genera cada script
 ├── figures/                      P4
-├── docs/informe/fase2/           una sección por persona; P3 integra
+├── docs/informe/                una sección por persona y el informe en LaTeX
+│   (la Fase 1 queda en docs/fase1/)
 └── tests/                        los archivos de la sección 12
 ```
 
@@ -421,7 +422,7 @@ Cada quien revisa su sección y la aprueba antes de programar. Desde ahí, los c
 
 ### Cierre de la Fase 2
 
-1. Cada persona escribe su sección del informe en `docs/informe/fase2/`, y P3 integra el informe de 7 a 10 páginas.
+1. Cada persona escribe su sección del informe en `docs/informe/`, y P3 integra el informe de 7 a 10 páginas.
 2. Ensayo de la defensa sin internet: el parser en vivo, `uv run pytest` y las métricas recalculadas desde los archivos de `results/`.
 3. Recorrido de módulos: cada quien explica su parte al grupo y prepara 5 preguntas sobre un módulo que no es suyo.
 4. README: cómo reproducir cada experimento, en orden.
