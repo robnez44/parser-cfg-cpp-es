@@ -4,7 +4,7 @@ Sección del informe a cargo de P1. Cubre O1 y la actividad A1, y el análisis f
 
 ## 1. Marco teórico
 
-**Jerarquía de Chomsky.** Chomsky clasificó las gramáticas formales en cuatro tipos según el poder de sus reglas: regulares (tipo 3), libres de contexto (tipo 2), sensibles al contexto (tipo 1) y sin restricciones (tipo 0). Cada tipo incluye a los de número mayor: todo lenguaje regular es libre de contexto, y así sucesivamente. En este proyecto, el lexer de la Fase 1 y el de la Fase 2 trabajan con tipo 3 (expresiones regulares y búsqueda en el lexicón) y los parsers con tipo 2. El detalle de la jerarquía y su relación con C++ está en `docs/informe/p4_analisis_formal.md`, sección 1; aquí solo se usa lo que hace falta para el español.
+**Jerarquía de Chomsky.** Chomsky clasificó las gramáticas formales en cuatro tipos según el poder de sus reglas: regulares (tipo 3), libres de contexto (tipo 2), sensibles al contexto (tipo 1) y sin restricciones (tipo 0). Cada tipo incluye a los de número mayor: todo lenguaje regular es libre de contexto, y así sucesivamente. En este proyecto, el lexer de la Fase 1 y el de la Fase 2 trabajan con tipo 3 (expresiones regulares y búsqueda en el lexicón) y los parsers con tipo 2. El detalle de la jerarquía y su relación con C++ está en `docs/fase1/informe/analisis_formal.md`, sección 1; aquí solo se usa lo que hace falta para el español.
 
 **Gramática libre de contexto.** Una CFG tiene reglas `A → α`, donde `A` es un solo no terminal y `α` una cadena de símbolos. «Libre de contexto» quiere decir que `A` se reescribe igual sin importar qué haya a su alrededor. Una derivación se dibuja como un árbol de análisis (*parse tree*), y ese árbol es la salida de nuestro parser.
 

@@ -1,0 +1,1011 @@
+% Informe de la Fase 2, formato IEEE (IEEEtran, modo conference, dos columnas).
+%
+% Compilar desde esta carpeta (las opciones están en .latexmkrc):
+%     cd docs/informe && latexmk
+% El PDF queda en docs/informe/informe.pdf, y los archivos auxiliares en build/.
+%
+% Las figuras se leen de figures/pdf/, que escribe experiments/visualization.py
+% al tamaño exacto de una columna o de la página: se incluyen con width=\columnwidth
+% (figure) o width=\textwidth (figure*), sin escalar, para que la letra quede en 8 pt.
+%
+% \pendiente{...} marca en rojo lo que falta; al final no debe quedar ninguno.
+
+\documentclass[conference]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla,es-nodecimaldot,es-noquoting]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{forest}
+\usepackage{balance}    % equal columns on the last page, as IEEE asks
+\usepackage{stfloats}   % lets page-wide figures go at the bottom of a page
+\usepackage{xcolor}
+\usepackage{cite}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/pdf/}{figures/}}
+% when a figure does not fit, leave the space at the bottom of the column
+% instead of stretching the space between paragraphs
+\raggedbottom
+\renewcommand{\IEEEkeywordsname}{Palabras clave}
+\newcommand{\pendiente}[1]{\textcolor{red}{[Pendiente: #1]}}
+\newcommand{\code}[1]{\texttt{#1}}
+% second row of authors, as in IEEE conference papers with more than three authors
+\makeatletter
+\newcommand{\linebreakand}{\end{@IEEEauthorhalign}\hfill\mbox{}\par
+  \mbox{}\hfill\begin{@IEEEauthorhalign}}
+\makeatother
+
+\begin{document}
+
+% TODO: confirmar el título con el grupo.
+\title{Una gramática libre de contexto para el español\\frente a spaCy, BETO y un LLM}
+
+\author{\IEEEauthorblockN{Rene Rivera}
+\IEEEauthorblockA{\textit{Departamento de Electrónica e Informática}\\
+\textit{Universidad Centroamericana José Simeón Cañas (UCA)}\\
+San Salvador, El Salvador\\
+00101718@uca.edu.sv}
+\and
+\IEEEauthorblockN{César Eduardo}
+\IEEEauthorblockA{\textit{Departamento de Electrónica e Informática}\\
+\textit{Universidad Centroamericana José Simeón Cañas (UCA)}\\
+San Salvador, El Salvador\\
+00007023@uca.edu.sv}
+\linebreakand
+\IEEEauthorblockN{Diego Pacheco}
+\IEEEauthorblockA{\textit{Departamento de Electrónica e Informática}\\
+\textit{Universidad Centroamericana José Simeón Cañas (UCA)}\\
+San Salvador, El Salvador\\
+00007122@uca.edu.sv}
+\and
+\IEEEauthorblockN{Roberto Eliseo}
+\IEEEauthorblockA{\textit{Departamento de Electrónica e Informática}\\
+\textit{Universidad Centroamericana José Simeón Cañas (UCA)}\\
+San Salvador, El Salvador\\
+00044623@uca.edu.sv}
+\linebreakand
+\IEEEauthorblockN{Diego Enrique}
+\IEEEauthorblockA{\textit{Departamento de Electrónica e Informática}\\
+\textit{Universidad Centroamericana José Simeón Cañas (UCA)}\\
+San Salvador, El Salvador\\
+00038723@uca.edu.sv}}
+
+\maketitle
+
+\begin{abstract}
+Este trabajo compara un parser descendente recursivo, construido sobre una gramática
+LL(1) de 35 producciones para un subconjunto del español, con spaCy, BETO y Claude
+Haiku 5.5, sobre 60 oraciones en tres niveles de dificultad. Cada herramienta acepta
+o rechaza la oración, asigna la categoría gramatical de cada palabra y decide a qué
+palabra se pega una frase preposicional ambigua. Contra el español correcto, el
+parser tiene precisión y rechazo correcto de 1.0, pero recall de 0.75: rechaza las
+11 oraciones correctas que usan construcciones fuera de la gramática. spaCy llega a
+un recall de 0.977, pero acepta 5 de las 16 oraciones incorrectas. El LLM toma las
+mismas 60 decisiones que el parser, sin y con ejemplos, pero 8 y 10 de sus 33 árboles
+no son válidos, y sus árboles coinciden entre repeticiones solo en el 48\% al 61\%
+de las oraciones. En el etiquetado, BETO alcanza una exactitud de
+0.996. Ninguna herramienta resuelve la ambigüedad. El parser tarda 0.008 ms por
+oración, 330 veces menos que spaCy. La gramática es exacta y barata dentro de su
+cobertura; los modelos estadísticos cubren más a cambio de aceptar errores.
+\end{abstract}
+
+\begin{IEEEkeywords}
+gramáticas libres de contexto, jerarquía de Chomsky, análisis sintáctico LL(1),
+procesamiento de lenguaje natural, modelos de lenguaje
+\end{IEEEkeywords}
+
+% ------------------------------------------------------------------------------
+\section{Introducción}
+% Nuevo. 0.5 páginas. El problema (¿alcanza una CFG para el español?), qué se
+% construyó, contra qué se compara y cómo está organizado el informe.
+Una gramática libre de contexto (CFG) describe un lenguaje con un número finito de
+reglas, y si es LL(1) se puede analizar en tiempo lineal y sin retroceder
+\cite{aho2008}. Por eso es la base del análisis sintáctico en los compiladores. El
+español no es un lenguaje de programación: tiene concordancia de género y número,
+orden flexible, coordinación y ambigüedad, y algunas construcciones del lenguaje
+natural no caben en ninguna CFG \cite{shieber1985}. Las herramientas actuales de
+procesamiento de lenguaje natural (NLP) no se escriben con reglas: aprenden de datos
+anotados, como spaCy y BETO, o siguen instrucciones en lenguaje natural, como los
+modelos grandes de lenguaje (LLM).
+
+En este trabajo construimos un parser para un subconjunto del español a partir de
+una gramática LL(1) de 35 producciones que incluye la concordancia, y lo comparamos
+con tres enfoques sobre el mismo set de 60 oraciones: spaCy \cite{spacy2020}, con un
+criterio de concordancia sobre sus dependencias; BETO \cite{canete2020}, ajustado
+para etiquetar la categoría de cada palabra; y Claude Haiku 5.5, con la gramática en
+el prompt, sin ejemplos y con ejemplos. Cada herramienta se evalúa en tres tareas:
+aceptar o rechazar la oración, asignar la categoría gramatical de cada palabra y
+decidir a qué palabra se pega una frase preposicional ambigua. La aceptación se mide
+contra dos referencias: si la oración sigue la gramática y si es español correcto.
+
+La pregunta es qué se gana y qué se pierde al describir el español con reglas
+formales en lugar de aprenderlo de datos, y la respuesta sale de las mediciones. El
+parser nunca acepta una oración incorrecta, pero rechaza el 25\% del español
+correcto. spaCy acepta casi todo el español correcto, pero deja pasar 5 de los 16
+errores. El LLM toma las mismas decisiones que el parser, aunque entre el 24\% y el
+30\% de los árboles con que las justifica no existen en la gramática. Y el parser
+analiza una oración 330 veces más rápido que spaCy.
+
+La Sección~\ref{sec:marco} presenta el marco teórico. Las
+Secciones~\ref{sec:gramatica} y~\ref{sec:parser} describen la gramática y el parser,
+y la Sección~\ref{sec:metodologia}, el set de prueba y la metodología. Las
+Secciones~\ref{sec:resultados} a~\ref{sec:llm} presentan los resultados y la
+comparación con cada herramienta. La Sección~\ref{sec:fallas} analiza formalmente
+dónde falla la CFG, la Sección~\ref{sec:diferencias} compara los enfoques en
+robustez, ambigüedad, escalabilidad, costo y aplicabilidad. La
+Sección~\ref{sec:limitaciones} discute las limitaciones del experimento, y la
+Sección~\ref{sec:conclusiones} cierra con las conclusiones.
+
+% ------------------------------------------------------------------------------
+\section{Marco teórico}
+\label{sec:marco}
+% Fuente: p1_gramatica.md y docs/fase1/informe/analisis_formal.md. 1.25 páginas.
+% Jerarquía de Chomsky \cite{chomsky1956}, limitaciones de las CFG y lema de bombeo
+% \cite{hopcroft2007}, análisis LL(1) \cite{aho2008}, NLP estadístico y Transformers
+% \cite{vaswani2017,devlin2019}, LLM con y sin ejemplos \cite{brown2020}.
+
+\subsection{Jerarquía de Chomsky}
+Chomsky clasificó las gramáticas formales por la forma de sus producciones en
+cuatro tipos \cite{chomsky1956}. Cada tipo genera una clase de lenguajes y tiene un
+autómata que la reconoce (Tabla~\ref{tab:chomsky}). Las clases están anidadas:
+todo lenguaje regular es libre de contexto, todo libre de contexto es sensible al
+contexto, y así hasta los recursivamente enumerables. Un lenguaje se clasifica por
+la gramática más restrictiva que lo genera.
+
+En el proyecto aparecen tres niveles. El lexer busca cada palabra en un lexicón
+finito, y todo lenguaje finito es regular. El parser trabaja con una gramática libre
+de contexto (CFG), cuyas reglas tienen la forma $A \to \gamma$: un no terminal se
+reescribe igual sin importar lo que lo rodea. Y algunas construcciones del español,
+como las listas con «respectivamente», necesitan más que una CFG, como se demuestra
+en la Sección~\ref{sec:fallas}.
+
+\begin{table}[!ht]
+\caption{Jerarquía de Chomsky y dónde aparece cada tipo en el proyecto}
+\label{tab:chomsky}
+\centering
+\footnotesize
+\begin{tabular}{@{}c >{\raggedright\arraybackslash}p{2.0cm} >{\raggedright\arraybackslash}p{1.5cm} >{\raggedright\arraybackslash}p{2.9cm}@{}}
+\toprule
+Tipo & Producciones & Autómata & En el proyecto \\
+\midrule
+3 & $A \to aB \mid a \mid \varepsilon$ & Finito & Lexer: búsqueda en el lexicón \\
+2 & $A \to \gamma$ & De pila & Parser: \code{es.gram}, con la concordancia \\
+1 & $\alpha A \beta \to \alpha \gamma \beta$ & Linealmente acotado & «Respectivamente» con listas de cualquier largo \\
+0 & $\alpha \to \beta$ & Máquina de Turing & Ninguna pieza \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Lema de bombeo para lenguajes libres de contexto}
+Para demostrar que un lenguaje no es libre de contexto se usa el lema de bombeo
+\cite{hopcroft2007}. Si $L$ es libre de contexto, existe una constante $p$ tal que
+toda cadena $z \in L$ con $|z| \geq p$ se puede escribir como $z = uvwxy$, con
+$|vwx| \leq p$ y $|vx| \geq 1$, de modo que $uv^iwx^iy \in L$ para todo $i \geq 0$.
+
+La idea sale del árbol de derivación. Si la cadena es lo bastante larga, algún
+camino del árbol repite un no terminal, y el pedazo de árbol entre las dos
+apariciones se puede copiar o quitar: eso «bombea» $v$ y $x$ al mismo tiempo. Una
+CFG puede emparejar dos cantidades, como en $a^nb^n$, porque $v$ y $x$ crecen
+juntas; no puede emparejar tres, como en $a^nb^nc^n$. Para usar el lema se supone
+que $L$ es libre de contexto, se elige una cadena larga y se muestra que toda forma
+de partirla deja de estar en $L$ al bombear. Junto con el lema se usa que los
+lenguajes libres de contexto son cerrados bajo intersección con un lenguaje regular,
+lo que permite aislar la parte del lenguaje donde está el problema.
+
+\subsection{Análisis sintáctico LL(1)}
+Una gramática es LL(1) si el parser puede elegir qué producción aplicar mirando solo
+el siguiente símbolo de la entrada, sin retroceder \cite{aho2008}. Para eso no
+puede haber no determinismo, y hay tres condiciones necesarias: la gramática no
+puede ser ambigua, porque dos árboles para la misma entrada son dos elecciones
+posibles; no puede tener recursión por la izquierda ($A \to A\alpha$), porque el
+parser se llamaría a sí mismo sin consumir nada; y tiene que estar factorizada por
+la izquierda, porque si dos producciones de $A$ empiezan igual ($A \to \alpha\beta
+\mid \alpha\gamma$) un solo símbolo no alcanza para elegir. Las tres son
+necesarias, pero no suficientes. La prueba definitiva se hace con
+dos conjuntos: $\mathrm{FIRST}(\alpha)$, los símbolos con que puede empezar $\alpha$,
+y $\mathrm{FOLLOW}(A)$, los que pueden venir después de $A$. Con ellos se llena la
+tabla $M[A, a]$, que dice qué producción usar cuando hay que expandir $A$ y el
+siguiente símbolo es $a$. La gramática es LL(1) exactamente cuando ninguna celda
+tiene dos producciones; si una la tiene, hay un conflicto.
+
+Con una gramática LL(1), el parser descendente recursivo tiene una función por no
+terminal, y cada función decide con una consulta a la tabla. Cada símbolo de la
+entrada se lee una sola vez, así que el análisis es $O(n)$ en el largo de la
+oración. Toda gramática LL(1) es no ambigua: da un solo árbol. Si se acepta un
+conflicto, el parser elige siempre la misma producción y construye uno solo de los
+árboles posibles.
+
+\subsection{Etiquetado y dependencias estadísticas: spaCy}
+spaCy \cite{spacy2020} representa el enfoque estadístico: en lugar de reglas
+escritas a mano, usa redes neuronales cuyos pesos se aprenden de miles de oraciones
+anotadas a mano. El modelo para español que usamos, \code{es\_core\_news\_md},
+se entrenó con un corpus de noticias anotado según Universal Dependencies
+\cite{demarneffe2021} e incluye vectores de palabras preentrenados. Ante una
+oración, cada componente asigna la etiqueta más probable según lo que vio en el
+entrenamiento.
+
+El análisis es una cadena de componentes. El tokenizador separa las palabras con
+reglas.
+Después, cada palabra se convierte en un vector que depende de ella y de sus
+vecinas, y sobre esos vectores trabajan el etiquetador, que asigna la categoría
+gramatical (UPOS \cite{demarneffe2021}); el analizador morfológico, que asigna
+rasgos como \code{Gender} y \code{Number}; y el parser de dependencias, que une
+cada palabra con la palabra de la que depende y le pone un nombre a esa relación,
+como \code{nsubj} para el sujeto. Ese parser lee la oración de izquierda a derecha
+con una pila, y en cada paso un clasificador elige la siguiente acción: pasar la
+palabra a la pila o unirla con la que está arriba. Cada palabra pasa por un número
+fijo de acciones, así que también es lineal en el largo de la oración.
+
+La diferencia con una CFG es de fondo: spaCy no tiene reglas que una oración pueda
+violar. Siempre devuelve un análisis, el más probable según sus datos de
+entrenamiento, aunque la oración sea incorrecta. Para que acepte o rechace hay que
+agregarle un criterio, que se describe en la Sección~\ref{sec:metodologia}.
+
+\subsection{Transformers y BETO}
+El Transformer \cite{vaswani2017} representa cada token con un vector de tamaño
+$d$ y lo actualiza en varias capas. En cada capa, la atención compara cada token con
+todos los demás para decidir cuánto toma de cada uno, lo que cuesta $O(n^2 \cdot d)$
+para $n$ tokens; después, una red densa transforma cada token por separado con
+matrices de $d \times d$, lo que cuesta $O(n \cdot d^2)$.
+
+BERT \cite{devlin2019} apila capas de Transformer y se entrena en dos etapas. Primero
+se preentrena con texto sin anotar: se tapan palabras al azar y el modelo aprende a
+adivinarlas por su contexto. Después se ajusta para una tarea concreta, como asignar
+una etiqueta a cada token. BERT no trabaja con palabras sino con pedazos: una
+palabra poco frecuente se divide en varios tokens de un vocabulario fijo. BETO
+\cite{canete2020} es un BERT de 12 capas, $d = 768$ y unos 110 millones de
+parámetros, preentrenado con unos 3,000 millones de palabras en español.
+
+Para etiquetar, el modelo ajustado agrega una capa encima de la última: a partir
+del vector de cada token calcula una probabilidad para cada etiqueta, y gana la más
+alta. Los modelos ajustados se comparten en el repositorio de Hugging Face y se usan
+con su librería Transformers \cite{wolf2020}. Igual que spaCy, BETO es un modelo
+estadístico: siempre etiqueta, aunque la oración sea incorrecta, y nunca rechaza.
+
+\subsection{Modelos grandes de lenguaje}
+Un LLM es un Transformer entrenado para predecir el siguiente token, que genera su
+respuesta token por token. Cada token nuevo se calcula a partir de todo el texto
+anterior, incluido el prompt, así que el costo de una llamada crece con el largo
+del prompt. Un LLM puede resolver una tarea nueva sin reentrenarse, solo con
+instrucciones en el prompt (sin ejemplos, o \emph{zero-shot}) o con instrucciones
+y algunos casos resueltos (con ejemplos, o \emph{few-shot}) \cite{brown2020}.
+
+La respuesta se elige muestreando entre los tokens probables, así que la misma
+pregunta puede dar respuestas distintas. Usamos Claude Haiku 5.5
+\cite{anthropic2026}, el modelo más pequeño y rápido de Anthropic, que no publica
+su arquitectura ni su tamaño. La Sección~\ref{sec:llm} describe cómo se manejó que
+sus respuestas no sean deterministas.
+
+% ------------------------------------------------------------------------------
+\section{Diseño de la gramática}
+\label{sec:gramatica}
+% Fuente: p1_gramatica.md, condensada. 1 página. Los árboles se dibujan aquí
+% con forest; son los mismos que experiments/ambiguity_trees.py.
+
+\subsection{Alcance y las tres gramáticas}
+El subconjunto cubre oraciones con sujeto, verbo, objeto opcional, un adverbio
+opcional después del objeto y frases preposicionales al final. El sujeto y el
+objeto llevan siempre determinante, y el punto final es opcional. El lexicón tiene
+98 palabras, cada una con una sola categoría, en presente y en pretérito; el tiempo
+es un rasgo del lexicón y la gramática no lo distingue.
+
+Escribimos tres gramáticas, cada una para responder una pregunta distinta
+(Tabla~\ref{tab:grammars}). Sus tamaños y conflictos los mide el verificador LL(1)
+de la Fase 1, que calcula FIRST, FOLLOW y la tabla $M$. \code{es\_natural.gram} es
+la gramática como se escribiría sin pensar en LL(1): tiene recursión por la
+izquierda y prefijos comunes. Al eliminarlos, como se describe en la
+Sección~\ref{sec:marco}, se obtiene \code{es\_base.gram} sin cambiar el lenguaje, y
+al agregarle la concordancia, \code{es.gram}, la gramática del parser.
+
+\begin{table}[!ht]
+\caption{Las tres gramáticas del español, medidas con el verificador LL(1)}
+\label{tab:grammars}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l >{\raggedright\arraybackslash}p{2.0cm} c c c >{\raggedright\arraybackslash}p{1.5cm}@{}}
+\toprule
+Gramática & Para qué & Prod. & NT & T & ¿LL(1)? \\
+\midrule
+\code{es.gram} & La del parser, con concordancia & 35 & 22 & 17 & Sí, salvo 1 conflicto \\
+\code{es\_base.gram} & La misma, sin concordancia & 18 & 12 & 7 & Sí, salvo el mismo conflicto \\
+\code{es\_natural.gram} & Sin pensar en LL(1) & 9 & 4 & 6 & No: 2 conflictos \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{La concordancia dentro de la gramática}
+No hay analizador semántico: la concordancia de género y número va en las reglas.
+Cada sintagma nominal tiene una copia por combinación de género y número (MS, FS,
+MP y FP), y la oración une un sujeto singular con un verbo singular, o uno plural
+con uno plural:
+
+{\footnotesize
+\begin{verbatim}
+NpMS   -> DET_MS NOUN_MS AdjListMS NpTail
+NpFP   -> DET_FP NOUN_FP AdjListFP NpTail
+Clause -> NpSing VpSing | NpPlur VpPlur
+\end{verbatim}}
+
+\noindent Con estas reglas, «los niño come» no tiene árbol: ninguna derivación junta
+un \code{DET\_MP} con un \code{NOUN\_MS}.
+
+El precio es el tamaño. Pasar de \code{es\_base.gram} a \code{es.gram} lleva las
+producciones de 18 a 35 solo con dos rasgos. Con \code{experiments/grammar\_growth.py} generamos
+gramáticas con la misma estructura y más rasgos binarios, y el verificador midió 18, 27, 35, 51, 83 y 147
+producciones para 0 a 5 rasgos. Cada rasgo nuevo duplica las clases de sintagma
+nominal, así que lo que se agrega también se duplica: 8, 16, 32 y 64 producciones.
+La concordancia con rasgos de valores finitos cabe en una CFG, pero la gramática
+crece de forma exponencial con el número de rasgos.
+
+\subsection{Un conflicto deliberado: la ambigüedad}
+\code{es.gram} tiene un solo conflicto, $M[\mathit{NpTail}, \mathtt{PREP}]$, en la
+producción
+\[ \mathit{NpTail} \to \mathit{PrepPhrase}\ \mathit{NpTail} \mid \varepsilon \]
+El símbolo \code{PREP} está en $\mathrm{FIRST}(\mathit{PrepPhrase})$ y también en
+$\mathrm{FOLLOW}(\mathit{NpTail})$, porque después del objeto pueden venir frases
+preposicionales del verbo. Con \code{PREP} como siguiente símbolo, el parser no
+puede saber si la frase modifica al sustantivo o al verbo. Es un conflicto
+FIRST/FOLLOW, del mismo tipo que el \emph{else} colgante de la gramática de C++ de
+la Fase 1.
+
+El conflicto no es un error de escritura: es la ambigüedad del español. «El
+maestro lee la carta en la casa» tiene dos lecturas: la carta que está en la casa,
+o lee en la casa (Fig.~\ref{fig:ambiguity}). Leídas como CFG, sin la restricción
+LL(1), las tres gramáticas dan los dos árboles. La recursión por la izquierda y los
+prefijos comunes se eliminan transformando la gramática; la ambigüedad no, porque
+la oración tiene dos significados. Para quedarse con un árbol hay que elegir, o
+usar el significado de las palabras, que una CFG no tiene. Resolvimos el conflicto
+siempre a favor del sustantivo más cercano, así que en la Tarea C el parser siempre
+responde «sustantivo».
+
+\begin{figure}[!ht]
+\centering
+\forestset{tree/.style={for tree={font=\footnotesize, inner sep=1pt, l=0,
+  l sep=5pt, s sep=6pt}, where n children=0{tier=word}{}},
+  pp/.style={text=orange!80!black, font=\footnotesize\bfseries}}
+\begin{forest} tree
+[S [NP [DET [el]] [NOUN [maestro]]]
+   [VP [VERB [lee]]
+       [NP [NP [DET [la]] [NOUN [carta]]]
+           [PP, pp [PREP [en]] [NP [DET [la]] [NOUN [casa]]]]]]]
+\end{forest}\\[2pt]
+{\footnotesize (a) La frase preposicional se pega al sustantivo.}\\[6pt]
+\begin{forest} tree
+[S [NP [DET [el]] [NOUN [maestro]]]
+   [VP [VP [VERB [lee]] [NP [DET [la]] [NOUN [carta]]]]
+       [PP, pp [PREP [en]] [NP [DET [la]] [NOUN [casa]]]]]]
+\end{forest}\\[2pt]
+{\footnotesize (b) La frase preposicional se pega al verbo.}
+\caption{Los dos árboles de «el maestro lee la carta en la casa» con
+\code{es\_natural.gram}. S, NP, VP y PP abrevian \emph{Sentence},
+\emph{NounPhrase}, \emph{VerbPhrase} y \emph{PrepPhrase}.}
+\label{fig:ambiguity}
+\end{figure}
+
+% ------------------------------------------------------------------------------
+\section{Implementación del parser}
+\label{sec:parser}
+% Fuente: p2_parser.md, condensada.
+
+\subsection{El lexer}
+En la Fase 1 los tokens de C++ se reconocían por su forma, con expresiones
+regulares. En español eso no sirve: no hay un patrón de letras que separe «come»,
+un verbo, de «casa», un sustantivo. Por eso el lexer trabaja en dos pasos: corta la
+oración en palabras y separa el punto, y después busca cada palabra en el lexicón
+(\code{spanish/lexicon.tsv}). El lexicón tiene las 98 palabras y el punto, cada una
+con su tipo de token, que es un terminal de \code{es.gram} (por ejemplo
+\code{NOUN\_MS}), su categoría UPOS, su lema, su género, su número y su tiempo.
+Antes de buscar, el lexer pasa la oración a minúsculas y a la forma Unicode NFC
+\cite{unicode15}: una letra con tilde se puede guardar de dos maneras que en
+pantalla se ven iguales, y sin normalizar un «niño» copiado de otro lado salía como
+palabra desconocida. Una palabra fuera del lexicón es un error léxico, con la
+columna donde empieza: «Error léxico en línea 1, columna 9: palabra fuera del
+vocabulario 'que'».
+
+\subsection{El parser}
+El parser es descendente recursivo y no retrocede. Tiene un método por cada uno de
+los 22 no terminales de \code{es.gram}, con la producción en su documentación, y
+cada método elige qué producción aplicar mirando solo el token actual. La
+concordancia sale de la forma de la gramática: en \code{Clause}, el determinante del
+sujeto decide entre el camino singular y el plural, y el verbo tiene que coincidir;
+después de un \code{DET\_MS}, el método del sintagma nominal solo acepta un
+\code{NOUN\_MS} y adjetivos \code{ADJ\_MS}. Con «los niño come», el parser se
+detiene en la segunda palabra: «se esperaba NOUN\_MP y se encontró NOUN\_MS
+('niño')». El único método que no puede decidir con certeza es el de
+\code{NpTail}: ante \code{PREP} elige siempre la frase preposicional, como se
+explicó en la Sección~\ref{sec:gramatica}, igual que se resolvió el \emph{else}
+colgante en la Fase 1. Como cada token se lee una sola vez, el análisis es lineal.
+
+El árbol que devuelve es la derivación completa, con una hoja $\varepsilon$ en cada
+regla que no consumió nada. La línea de comandos muestra los tokens con su
+categoría y dibuja el árbol en la terminal o en una ventana, sin conexión a
+internet. Los tokens, los nodos, los errores y el dibujo de árboles se reutilizan
+sin cambios de la Fase 1.
+
+\subsection{Resultados y verificación}
+Sobre el set, el parser acepta 33 oraciones (las 20 del nivel 1 y 13 del nivel 2) y
+rechaza 27: 14 por un error sintáctico (los 7 errores de concordancia del nivel 2 y
+7 oraciones del nivel 3) y 13 por un error léxico, todas del nivel 3, por palabras
+como «que» o «y». Las 60 decisiones coinciden con la referencia \code{in\_grammar}.
+Como el lexer revisa la oración completa antes de que empiece el parser, una
+palabra desconocida produce un error léxico aunque antes haya un error de
+concordancia: «el niña que corre duerme» se rechaza por «que», no por «el niña».
+Además, solo se reporta el primer error.
+
+Las 293 pruebas de esta parte revisan el lexicón contra \code{es.gram}, que cada
+árbol use solo producciones de la gramática y que cada error tenga la columna
+correcta. También comparamos el parser con \code{nltk.ChartParser}, que lee
+\code{es.gram} como una CFG cualquiera: en las 88,740 secuencias de 1 a 4 tokens
+que se forman con los 17 terminales, y en 1,845 oraciones con un token cambiado al
+azar, los dos dieron la misma respuesta, y el parser aceptó las 3,000 oraciones
+generadas al azar desde la gramática. Por último, metimos errores a propósito en el
+código para ver si las pruebas los detectaban: dos pasaron sin que nada lo notara,
+y agregamos una prueba para cada uno.
+
+% ------------------------------------------------------------------------------
+\section{Set de prueba y metodología}
+\label{sec:metodologia}
+% Fuente: p3_set.md, el contrato (secciones 7 a 10) y experiments/run_nlp.py.
+
+\subsection{El set de prueba}
+El set tiene 60 oraciones, 20 por nivel (Tabla~\ref{tab:set}). El nivel 1 reúne
+oraciones simples de sujeto, verbo y objeto; el nivel 2 agrega adjetivos, adverbios,
+pretérito, frases preposicionales y errores de concordancia; el nivel 3 tiene lo que
+excede la gramática: subordinadas, coordinación, clíticos, contracciones, otro
+orden de palabras y «respectivamente». Cada oración tiene dos referencias:
+\code{in\_grammar} dice si \code{es.gram} la genera, y \code{spanish\_ok}, si es
+español correcto. Las dos solo difieren en el nivel 3, donde hay español correcto
+fuera de la gramática. Las 44 oraciones correctas traen la categoría UPOS esperada
+de cada palabra (252 palabras), y las 6 ambiguas, todas del nivel 2, la lectura
+natural de su frase preposicional: 3 se pegan al sustantivo y 3 al verbo. Cada
+oración lleva también los fenómenos que prueba, y una prueba automática revisa el
+formato del set y que \code{in\_grammar} coincida con el parser.
+
+\begin{table}[!ht]
+\caption{Composición del set de prueba}
+\label{tab:set}
+\centering
+\footnotesize
+\begin{tabular}{@{}l c c c c@{}}
+\toprule
+Nivel & Oraciones & En la gramática & Español correcto & Ambiguas \\
+\midrule
+1 & 20 & 20 & 20 & 0 \\
+2 & 20 & 13 & 13 & 6 \\
+3 & 20 & 0 & 11 & 0 \\
+\midrule
+Total & 60 & 33 & 44 & 6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Tareas y métricas}
+\textbf{Tarea A: aceptar o rechazar.} La clase positiva es aceptar, y se calculan
+la precisión ($P$), el recall ($R$) y la tasa de rechazo correcto ($RC$):
+\[
+P = \frac{VP}{VP + FP} \qquad R = \frac{VP}{VP + FN} \qquad RC = \frac{VN}{VN + FP}
+\]
+Cada una se calcula contra las dos referencias, en total y por nivel. Una división
+entre cero queda vacía, con un guion en las tablas, nunca como 0. Una herramienta que no responde en
+ninguna oración no participa en la tarea; si deja de responder en algunas, esas
+cuentan como error. Para el LLM se calculan además la \emph{tasa de desviación},
+la fracción de las 11 oraciones correctas fuera de la gramática que acepta, y la
+\emph{tasa de árboles inválidos}, la fracción de oraciones en que su árbol no pasa
+el validador.
+
+\textbf{Tarea B: categorías.} Exactitud por palabra sobre las 252 palabras
+etiquetadas. Una oración sin etiquetas cuenta todas sus palabras como error; por
+eso se reporta también la exactitud solo en las oraciones que la herramienta
+etiquetó.
+
+\textbf{Tarea C: ambigüedad.} En las 6 oraciones ambiguas, cuántas veces cada
+herramienta pega la frase preposicional al sustantivo, al verbo o no responde, y en
+cuántas coincide con la lectura natural.
+
+Cada herramienta escribe sus respuestas en el mismo formato, y un solo script
+calcula todas las métricas a partir de esos archivos. Sus pruebas usan sets de
+tres o cuatro oraciones con los resultados contados a mano. El parser, spaCy y BETO
+dan la misma salida en cada corrida, y las respuestas del LLM se reconstruyen desde
+sus registros sin volver a llamar a la API.
+
+\subsection{Cómo participa cada herramienta}
+La Tabla~\ref{tab:tools} resume qué hace cada herramienta en cada tarea. A todas se
+les da la misma oración, y sus palabras se alinean con las del set sin contar el
+punto final.
+
+\textbf{spaCy} (\code{es\_core\_news\_md}) no acepta ni rechaza, así que le
+aplicamos un criterio sobre su propio análisis: rechaza si un determinante o un
+adjetivo contradice en género o número al sustantivo del que depende, o si el
+sujeto (\code{nsubj}) contradice en número a su verbo. Solo una contradicción
+explícita rechaza; si a una palabra le falta el rasgo, no cuenta como error. Sus
+categorías se usan sin traducir. Para la Tarea C se toma la primera preposición
+después del verbo: si la frase que encabeza depende de un sustantivo, la respuesta
+es «sustantivo»; si depende de un verbo, «verbo».
+
+\textbf{BETO} se usa en su versión ajustada para 16 categorías
+\cite{mrm8488pos}, cuya página no dice con qué datos se ajustó. No da rasgos
+morfológicos ni dependencias, así que solo participa en la Tarea B. Le pasamos las
+palabras ya separadas y tomamos la etiqueta del primer pedazo de cada una; la única
+traducción es \code{CONJ} a \code{CCONJ}.
+
+\textbf{El LLM} recibe la gramática y el lexicón en el prompt y responde las tres
+tareas a la vez; su montaje se describe en la Sección~\ref{sec:llm}.
+
+\begin{table}[!ht]
+\caption{Qué hace cada herramienta en cada tarea}
+\label{tab:tools}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}l >{\raggedright\arraybackslash}p{2.1cm} >{\raggedright\arraybackslash}p{1.6cm} >{\raggedright\arraybackslash}p{2.0cm}@{}}
+\toprule
+& Tarea A & Tarea B & Tarea C \\
+\midrule
+Parser & La gramática & El lexicón & Siempre el sustantivo \\
+spaCy & Criterio de concordancia & Su etiquetador & De qué depende la frase \\
+BETO & No participa & Su etiquetador & No participa \\
+LLM & Su respuesta, por mayoría de 3 & Su respuesta & Su árbol \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ------------------------------------------------------------------------------
+\section{Resultados}
+\label{sec:resultados}
+% Fuente: results/metrics.csv.
+
+% page-wide, it lands at the top of the next page
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{task_a_by_level}
+\caption{Tarea A por nivel, contra el español correcto. Un guion indica que no hay
+oraciones para calcular la métrica: en el nivel 1 no hay oraciones incorrectas que
+rechazar, y en el nivel 3 el parser y el LLM no aceptaron ninguna.}
+\label{fig:task-a-level}
+\end{figure*}
+
+\subsection{Tarea A: aceptar o rechazar}
+La Tabla~\ref{tab:task-a} muestra la Tarea A contra las dos referencias. Contra la
+gramática, el parser saca 1.0 en todo. Es lo esperado y funciona como validación:
+confirma que el parser implementa la gramática tal como está escrita. El LLM saca
+lo mismo, y no por casualidad: en los dos modos toma la misma decisión que el
+parser en las 60 oraciones. spaCy acepta las 33 oraciones de la gramática, pero
+también 15 de las 20 del nivel 3, y por eso su precisión baja a 0.688 y su rechazo
+correcto a 0.444.
+
+\begin{table}[!ht]
+\caption{Tarea A en las 60 oraciones: precisión (P), recall (R) y rechazo correcto (RC)}
+\label{tab:task-a}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l ccc ccc@{}}
+\toprule
+& \multicolumn{3}{c}{Contra la gramática} & \multicolumn{3}{c}{Contra el español} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Herramienta & P & R & RC & P & R & RC \\
+\midrule
+Parser (CFG) & 1.000 & 1.000 & 1.000 & 1.000 & 0.750 & 1.000 \\
+spaCy & 0.688 & 1.000 & 0.444 & 0.896 & 0.977 & 0.688 \\
+LLM sin ejemplos & 1.000 & 1.000 & 1.000 & 1.000 & 0.750 & 1.000 \\
+LLM con ejemplos & 1.000 & 1.000 & 1.000 & 1.000 & 0.750 & 1.000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Contra el español correcto, las diferencias están todas en el nivel 3
+(Fig.~\ref{fig:task-a-level}): en los niveles 1 y 2 las cuatro herramientas
+aciertan todo. El parser y el LLM tienen precisión y rechazo correcto de 1.0, es
+decir, nunca aceptan una oración incorrecta; a cambio, rechazan las 11 oraciones
+correctas del nivel 3, y su recall baja a 0.75. spaCy hace lo contrario
+(Fig.~\ref{fig:task-a-spanish}): acepta casi todo el español correcto, con un solo
+falso negativo (recall 0.977), pero deja pasar 5 de los 16 errores (rechazo correcto
+0.688). En el nivel 3, la precisión del parser y del LLM queda vacía porque no
+aceptaron ninguna oración: es $0/0$, no 0.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\columnwidth]{task_a_spanish}
+\caption{Tarea A contra el español correcto, en las 60 oraciones.}
+\label{fig:task-a-spanish}
+\end{figure}
+
+\subsection{Tarea B: categorías}
+El parser etiqueta perfecto lo que acepta, porque cada palabra tiene una sola
+categoría en el lexicón (Fig.~\ref{fig:task-b}). Pero no etiqueta lo que rechaza:
+cubre el 75\% de las oraciones, y su exactitud sobre las 252 palabras baja a 0.722.
+Las otras herramientas etiquetan todo: BETO alcanza 0.996, el LLM 0.988 en los dos
+modos y spaCy 0.984. Entre ellas la diferencia es de 1 a 4 palabras de 252, así que
+no alcanza para decir que una es mejor que otra.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\columnwidth]{task_b}
+\caption{Tarea B: exactitud sobre las 252 palabras etiquetadas (arriba) y solo en
+las oraciones que cada herramienta etiquetó (abajo).}
+\label{fig:task-b}
+\end{figure}
+
+\subsection{Tarea C: ambigüedad}
+De las 6 oraciones ambiguas, 3 se leen pegadas al sustantivo y 3 al verbo
+(Fig.~\ref{fig:task-c}). El parser siempre elige el sustantivo y acierta 3. spaCy
+prefiere el verbo y acierta 4. El LLM acierta 2 sin ejemplos y 1 con ejemplos, y en
+3 oraciones de cada modo no tiene respuesta porque su árbol es inválido. Con 6
+oraciones esto se lee como un patrón, no como una tasa.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\columnwidth]{task_c}
+\caption{Tarea C: a qué palabra pega cada herramienta la frase preposicional en las
+6 oraciones ambiguas. La primera fila es la lectura natural.}
+\label{fig:task-c}
+\end{figure}
+
+% ------------------------------------------------------------------------------
+\section{Comparación con las herramientas de NLP}
+\label{sec:nlp}
+% Fuente: results/spacy.jsonl, results/hf.jsonl y results/upos_confusion.csv.
+
+\subsection{spaCy: cobertura a cambio de errores}
+Contra la gramática, que spaCy acepte 15 oraciones del nivel 3 no es un error: no
+conoce \code{es.gram}, y casi todo lo que acepta de más es español correcto. Lo
+interesante son sus errores contra el español. Su único falso negativo es «el niño
+y la niña comen»: el criterio compara el sujeto «niño», singular, con «comen»,
+plural, y ve una contradicción, porque no sabe que dos sujetos coordinados forman un
+plural. Sus 5 falsos positivos son «la niña y el niño corre», «el perro que las
+niñas duerme», «el niño la come la manzana», «el niño corre rápidamente la niña
+duerme» y «el niño come la manzana respectivamente». En todas, el error está en la
+estructura de la oración y no en un par de palabras vecinas: spaCy siempre arma un
+análisis, y el criterio solo revisa pares. Es la cara opuesta del parser, que
+rechaza todo lo que no puede derivar.
+
+\subsection{Etiquetado}
+La Tabla~\ref{tab:tagging} lista todos los errores de etiquetado. BETO se equivoca
+en una sola palabra, «son», que en Universal Dependencies es auxiliar cuando une el
+sujeto con un adjetivo. spaCy confunde dos veces «come» con un sustantivo, en
+oraciones con coordinación y con un clítico, y marca «perro» como nombre propio.
+El LLM marca el clítico «la» como determinante. El caso de «que» merece cuidado: el
+set lo etiqueta como conjunción (\code{SCONJ}), y spaCy y el LLM, como pronombre.
+En esas dos oraciones es un «que» relativo, que Universal Dependencies etiqueta como
+\code{PRON} \cite{demarneffe2021}; esos errores dependen de la convención del set
+más que de las herramientas.
+
+\begin{table}[!ht]
+\caption{Todos los errores de etiquetado en las 252 palabras}
+\label{tab:tagging}
+\centering
+\footnotesize
+\begin{tabular}{@{}l l l c@{}}
+\toprule
+Herramienta & Palabra & Esperada $\to$ asignada & Veces \\
+\midrule
+spaCy & come & \code{VERB} $\to$ \code{NOUN} & 2 \\
+spaCy & perro & \code{NOUN} $\to$ \code{PROPN} & 1 \\
+spaCy & que & \code{SCONJ} $\to$ \code{PRON} & 1 \\
+BETO & son & \code{AUX} $\to$ \code{VERB} & 1 \\
+LLM (los dos modos) & que & \code{SCONJ} $\to$ \code{PRON} & 2 \\
+LLM (los dos modos) & la & \code{PRON} $\to$ \code{DET} & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Reglas frente a datos}
+Las dos herramientas estadísticas siempre responden: etiquetan cualquier oración y
+nunca dicen que no la entienden. Eso les da cobertura, pero no las hace aptas para
+decidir si una oración es correcta. El parser es lo contrario: cuando acepta, todo
+lo que dice es cierto, pero solo puede hablar de las oraciones que su gramática
+cubre. BETO es el mejor etiquetador, pero solo etiqueta: no da rasgos ni
+dependencias, así que no puede participar en las otras dos tareas.
+
+% ------------------------------------------------------------------------------
+\section{El LLM frente a las reglas formales}
+\label{sec:llm}
+% Fuente: p5_llm.md, condensada, y las métricas del LLM.
+
+\begin{table}[!ht]
+\caption{El LLM frente a la gramática, sin y con ejemplos}
+\label{tab:llm}
+\centering
+\footnotesize
+\begin{tabular}{@{}l c c@{}}
+\toprule
+& Sin ejemplos & Con ejemplos \\
+\midrule
+Decisiones iguales a las del parser & 60 de 60 & 60 de 60 \\
+Correctas fuera de la gramática aceptadas & 0 de 11 & 0 de 11 \\
+Árboles inválidos & 8 de 33 & 10 de 33 \\
+\quad en el nivel 1 & 1 de 20 & 2 de 20 \\
+\quad en el nivel 2 & 7 de 13 & 8 de 13 \\
+\midrule
+\multicolumn{3}{@{}l}{Las 3 repeticiones coinciden en:} \\
+\quad la decisión & 60 de 60 & 60 de 60 \\
+\quad las categorías & 59 de 60 & 60 de 60 \\
+\quad el árbol & 16 de 33 & 20 de 33 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Montaje del experimento}
+Usamos Claude Haiku 5.5 (\code{claude-haiku-5-5}) por la API de Anthropic. El
+prompt sin ejemplos tiene las 35 producciones de \code{es.gram}, el lexicón
+agrupado por tipo de token, los pasos para analizar y el formato de la respuesta:
+un JSON con la decisión, el árbol, las categorías y la regla violada. El prompt con
+ejemplos agrega cinco casos resueltos que no están en el set: tres aceptados y dos
+rechazados, uno por concordancia y otro por una palabra fuera del vocabulario. En
+ningún prompt se le dice a dónde pegar una frase preposicional ambigua: la
+gramática permite las dos lecturas, y la Tarea C mide qué elige el modelo por su
+cuenta.
+
+Este modelo no acepta el parámetro de temperatura, así que cada oración se mandó
+tres veces y gana la respuesta de la mayoría: 360 llamadas en total. Dejamos activado
+el razonamiento del modelo: en una prueba con el razonamiento apagado, el modelo
+respondía que rechazaba la oración y en la misma respuesta explicaba que sí se
+derivaba, porque el JSON pide la decisión antes que el árbol. Cada llamada queda
+registrada con su prompt y su respuesta cruda.
+
+Un validador revisa cada árbol contra la gramática y el lexicón: que la raíz sea
+\code{Sentence}, que cada nodo use una producción que existe, que cada palabra
+cuelgue del tipo de token que le da el lexicón y que las hojas sean exactamente las
+palabras de la oración. Para confiar en él lo comparamos con el parser: aceptó los
+6,000 árboles que el parser generó para 3,000 oraciones al azar, y en 5,000 árboles
+con una palabra cambiada, cada vez que dijo «válido» el parser también aceptó la
+oración.
+
+\subsection{Resultados}
+La Tabla~\ref{tab:llm} resume el comportamiento del modelo. En la decisión sigue la
+gramática al pie de la letra: la tasa de desviación es 0, porque nunca acepta una
+de las 11 oraciones correctas que la gramática no genera, y sus 60 decisiones son
+las del parser, en los dos modos. El problema está en la estructura. De los 33
+árboles que da, 8 sin ejemplos y 10 con ejemplos no pasan el validador. En el nivel
+1 son 1 y 2 de 20; en el nivel 2, con adjetivos y frases preposicionales, suben a 7
+y 8 de 13. Las 3 oraciones sin respuesta de la Tarea C son justamente árboles
+inválidos.
+
+Las tres repeticiones dicen lo mismo en la decisión de las 60 oraciones y casi
+siempre en las categorías, pero en el árbol coinciden solo en 16 de las 33 oraciones
+sin ejemplos y en 20 con ejemplos. En el nivel 2 sin ejemplos no coinciden en
+ninguna. En una de esas oraciones, dos repeticiones dieron el mismo árbol y la
+tercera cerró un paréntesis de más, lo que cambia la estructura. Los ejemplos hacen
+los árboles algo más estables, pero no más válidos. El LLM acierta el sí o el no,
+pero el árbol con el que lo justifica muchas veces no existe en la gramática.
+
+% ------------------------------------------------------------------------------
+\section{Análisis formal de los puntos de falla}
+\label{sec:fallas}
+% Fuente: p1_gramatica.md, secciones 5 y 6, y results/errors.csv.
+
+\subsection{Dónde falla cada herramienta}
+La Tabla~\ref{tab:phenomena} cuenta los errores contra el español por fenómeno, con
+la clasificación de errores del set. Los errores van en direcciones opuestas: el
+parser y el LLM fallan por falsos negativos, en la coordinación, las subordinadas y
+el orden de las palabras; spaCy falla por falsos positivos, en los mismos
+fenómenos. Que la gramática no cubra un fenómeno no significa que una CFG no pueda
+cubrirlo. Las subordinadas se describen con recursión, el otro orden de palabras con
+más producciones, y los clíticos y las contracciones son un problema de
+vocabulario: quedaron fuera por alcance. La coordinación cabe, pero complica la
+concordancia, porque dos sujetos singulares forman un plural. Solo dos fenómenos
+tienen un límite de fondo: la ambigüedad, que la sección~\ref{sec:gramatica} ya
+analizó, y las dependencias cruzadas.
+
+\begin{table}[!ht]
+\caption{Errores contra el español por fenómeno}
+\label{tab:phenomena}
+\centering
+\footnotesize
+\begin{tabular}{@{}l c c c@{}}
+\toprule
+& Parser y LLM & \multicolumn{2}{c}{spaCy} \\
+\cmidrule(l){3-4}
+Fenómeno & FN & FP & FN \\
+\midrule
+Coordinación & 5 & 1 & 1 \\
+Subordinada & 3 & 1 & 0 \\
+Otro orden de palabras & 3 & 2 & 0 \\
+Concordancia de número & 1 & 2 & 1 \\
+Clítico & 1 & 1 & 0 \\
+«Respectivamente» & 1 & 1 & 0 \\
+Otros cinco fenómenos & 1 cada uno & 0 & 0 \\
+\bottomrule
+\multicolumn{4}{@{}p{0.9\columnwidth}@{}}{\scriptsize Una oración puede tener varios fenómenos. El LLM falla en las mismas oraciones que el parser, en los dos modos.}
+\end{tabular}
+\end{table}
+
+% page-wide, cited in section X: written here so it lands before the references
+\begin{table*}[t]
+\caption{Complejidad y costo de cada herramienta}
+\label{tab:cost}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}l c c c c l l@{}}
+\toprule
+Herramienta & Complejidad & Big O & Tiempo por oración & Carga & Tamaño & Costo \\
+\midrule
+Parser (CFG) & $O(n)$ & $O(n)$ & 0.008 ms & No tiene & 35 producciones, 98 palabras & Ninguno \\
+spaCy & $O(n)$ & $O(n)$ & 2.6 ms & 2.7 s & 54 MB & Ninguno \\
+BETO & $O(L(n^2 d + n d^2))$ & $O(n^2)$ & 42 ms & 3.4 s & 109 M parámetros, 437 MB & Ninguno \\
+LLM sin ejemplos & $O(P + n)$ tokens & $O(n)$ & $\approx 3$ s (estimado) & No aplica & No publicado & US\$0.11 \\
+LLM con ejemplos & $O(P + n)$ tokens & $O(n)$ & $\approx 3$ s (estimado) & No aplica & No publicado & US\$0.13 \\
+\bottomrule
+\multicolumn{7}{@{}p{0.98\textwidth}@{}}{\scriptsize $n$: palabras o tokens de la oración. $d = 768$ y $L = 12$: tamaño de los vectores y número de capas de BETO. $P$: tokens del prompt fijo, unos 1,900 sin ejemplos y 2,700 con ejemplos. El costo del LLM es por las 180 llamadas de cada modo.}
+\end{tabular}
+\end{table*}
+
+\subsection{Concordancia a distancia}
+La concordancia de la gramática es local: el determinante y el adjetivo con su
+sustantivo, el sujeto con su verbo. En «la niña y el niño corre», el verbo tiene
+que concordar con un sujeto que abarca toda la coordinación, y el número de ese
+sujeto no lo da ninguna palabra sino la estructura. Una CFG puede describirlo con
+reglas para el sujeto coordinado, al costo de multiplicar las clases otra vez
+(Sección~\ref{sec:gramatica}). spaCy muestra el problema desde el otro lado: su
+criterio revisa pares de palabras, ve que «niña» y «corre» concuerdan, y acepta la
+oración.
+
+\subsection{Dependencias cruzadas: «respectivamente»}
+En «Juan, Ana y Luis están cansado, cansada y cansado, respectivamente», el primer
+sujeto se empareja con el primer adjetivo, el segundo con el segundo, y así
+sucesivamente. Las dependencias se cruzan, a diferencia de las anidadas, que una pila
+sí maneja. Sea $a$ un sujeto masculino, $b$ uno femenino y $A$ y $B$ los adjetivos
+que concuerdan con ellos, con $h(a) = A$ y $h(b) = B$. Las oraciones de este tipo
+forman el lenguaje $L = \{\, w \cdot h(w) \mid w \in \{a, b\}^+ \,\}$.
+
+\textbf{Teorema.} $L$ no es libre de contexto.
+
+\textbf{Demostración.} Sea $R = a^+b^+A^+B^+$, que es regular. Una cadena
+$w \cdot h(w)$ está en $R$ solo si $w = a^ib^j$, así que
+$L \cap R = L_2 = \{a^ib^jA^iB^j \mid i, j \geq 1\}$. Como los lenguajes libres de
+contexto son cerrados bajo intersección con un regular, si $L$ fuera libre de
+contexto, $L_2$ también lo sería. Supongamos que lo es, con longitud de bombeo $p$,
+y tomemos $z = a^pb^pA^pB^p$, con $z = uvwxy$, $|vwx| \leq p$ y $|vx| \geq 1$. El
+tramo $vwx$ no puede contener una $a$ y una $A$, porque entre ellas hay $p$ letras
+$b$; por lo mismo, no puede contener una $b$ y una $B$. Entonces $vx$ tiene alguna
+letra y no tiene a su pareja, y al bombear con $i = 2$ cambia la cantidad de una y
+no la de la otra. Toda cadena de $L_2$ tiene tantas $a$ como $A$ y tantas $b$ como
+$B$, así que $uv^2wx^2y \notin L_2$, lo que contradice el lema de bombeo. Luego
+$L_2$ no es libre de contexto, y $L$ tampoco. $\blacksquare$
+
+El argumento supone listas de cualquier largo. Con un máximo fijo de $n$ pares el
+lenguaje es finito, y por lo tanto regular, pero hace falta un conjunto distinto de
+reglas para cada $n$: no hay una sola CFG que sirva para todos. Es el mismo
+argumento que Shieber usó con las dependencias cruzadas del alemán suizo
+\cite{shieber1985}. En el set, el parser rechaza estas oraciones antes, porque
+«respectivamente» no está en el lexicón; aunque lo agregáramos, ninguna gramática de
+tipo 2 las cubriría todas.
+
+\subsection{Ambigüedad estructural}
+La ambigüedad de la frase preposicional cabe en una CFG, pero con dos árboles, y
+ninguna transformación de la gramática la elimina, porque viene del significado. Los
+resultados de la Tarea C lo confirman: ninguna herramienta acierta las 6 oraciones,
+tampoco las que aprenden de datos. Elegir la lectura natural de «lee la carta en la
+casa» requiere saber qué es razonable en el mundo, y esa información no está en la
+forma de la oración.
+
+% ------------------------------------------------------------------------------
+\section{Análisis de las diferencias}
+\label{sec:diferencias}
+% Fuente (A7): results/cost.csv, results/scaling.csv y results/machine.txt.
+
+% bottom of the page (stfloats), next to the text that cites it
+\begin{figure*}[b]
+\centering
+\includegraphics[width=\textwidth]{scaling}
+\caption{Tiempo según el largo de la oración, mediana de 5 mediciones. Las tres
+herramientas locales crecen en línea recta.}
+\label{fig:scaling}
+\end{figure*}
+
+\subsection{Robustez}
+El parser, spaCy y BETO son deterministas: al correrlos de nuevo dan la misma salida,
+byte por byte. El LLM no, aunque su decisión es estable en las tres repeticiones; lo
+inestable es su árbol (Sección~\ref{sec:llm}). Ante el español que la gramática no
+cubre, el parser y el LLM fallan por rechazar, y spaCy por aceptar
+(Tabla~\ref{tab:phenomena}). Para un validador el error más grave es aceptar algo
+incorrecto, y ahí el parser no falló nunca.
+
+\subsection{Manejo de la ambigüedad}
+El parser resuelve la ambigüedad por diseño y siempre igual; spaCy la resuelve por lo
+que aprendió de sus datos, y prefiere el verbo; el LLM no siempre logra dar un árbol
+válido para decidir. Ninguna supera 4 aciertos de 6. La diferencia práctica es que
+el parser es predecible: se sabe de antemano qué lectura va a elegir.
+
+\subsection{Escalabilidad}
+Para medir cómo crece el tiempo con el largo de la oración alargamos «el niño come
+la manzana» con frases preposicionales («en la casa en la casa\ldots»), que la
+gramática permite sin límite, desde 11 hasta 401 palabras
+(Fig.~\ref{fig:scaling}). Las tres herramientas locales crecen en línea recta. En el
+parser y en spaCy coincide con su complejidad, $O(n)$. En BETO, la complejidad de
+una capa es $O(n^2 d + n d^2)$, con $d = 768$: el término cuadrático viene de la
+atención y el lineal de las capas densas. Como BETO acepta como máximo 512 tokens,
+$n$ nunca llega a $d$, y domina el término lineal. La notación $O$ describe qué pasa
+con $n$ muy grande; con los $n$ que de verdad se usan, deciden las constantes. Por
+eso el parser y spaCy, los dos $O(n)$, se separan por un factor de 330.
+
+\subsection{Costo computacional}
+La Tabla~\ref{tab:cost} resume el costo, medido con la mediana de 5 mediciones en la
+misma máquina, un procesador AMD Ryzen 5 7535HS sin GPU. El parser no carga ningún
+modelo y analiza una oración en 0.008 ms. spaCy tarda 2.6 ms y BETO 42 ms, después de
+cargar modelos de 54 MB y 437 MB. El LLM tarda unos 3 segundos por llamada, estimados
+con las horas de sus registros, y es el único que cuesta dinero. Casi todo su costo
+es el prompt: cada llamada manda unos 1,900 tokens sin ejemplos y 2,700 con ejemplos
+para analizar una oración de 7 palabras. Su complejidad, medida en tokens, es
+$O(P + n)$, donde $P$ es el prompt fijo, y en la práctica $P$ es mucho mayor que $n$.
+
+\subsection{Aplicabilidad práctica}
+Cada enfoque sirve para algo distinto. El parser conviene en un lenguaje controlado,
+donde importa no aceptar nunca un error: comandos, un lenguaje de dominio o la
+revisión de ejercicios. Es exacto dentro de su gramática, explica cada decisión con
+un árbol, es predecible y casi no cuesta; su límite es que cada construcción nueva
+hay que escribirla a mano. spaCy conviene en texto abierto, cuando hace falta
+cobertura a bajo costo, pero no como revisor de gramática. BETO conviene cuando lo
+que importa es etiquetar bien. El LLM sigue la gramática en la decisión sin que
+haya que programarla, pero es el más lento, cuesta dinero y sus árboles no son
+confiables: sirve para probar una gramática rápido, no para validar.
+
+% ------------------------------------------------------------------------------
+\section{Limitaciones}
+\label{sec:limitaciones}
+Los resultados hay que leerlos con el tamaño del experimento en mente. El set tiene 60
+oraciones, 252 palabras etiquetadas y 6 oraciones ambiguas: en la Tarea B una palabra
+es el 0.4\% de la exactitud, y en la Tarea C una oración es el 17\%. Por eso no
+ordenamos a BETO, spaCy y el LLM en el etiquetado, y leemos la Tarea C como un patrón.
+No calculamos intervalos de confianza; con estos tamaños serían muy anchos.
+
+Las referencias también son decisiones del grupo. \code{in\_grammar} se confirmó con
+el propio parser, así que su puntaje perfecto contra la gramática valida la
+implementación, pero no es una evaluación independiente. Las categorías esperadas
+siguen una convención que no siempre coincide con Universal Dependencies, como en el
+«que» relativo.
+
+En spaCy no medimos solo el modelo, sino el modelo junto con nuestro criterio de
+concordancia: otro criterio daría otros números en la Tarea A. De BETO no sabemos con
+qué datos se ajustó. Del LLM probamos un solo modelo, en una sola fecha, y sus tiempos
+se estimaron con las horas de sus registros, que tienen resolución de un segundo.
+Los precios son los de la fecha de consulta. Por último, todos los tiempos se midieron
+en una sola máquina, sin GPU; con GPU, BETO sería varias veces más rápido, pero el
+orden entre las herramientas no cambiaría.
+
+% ------------------------------------------------------------------------------
+\section{Conclusiones}
+\label{sec:conclusiones}
+Una gramática libre de contexto describe bien la parte del español que cubre. Dentro
+de ella, el parser no se equivocó en ninguna de las 60 decisiones contra su
+gramática, nunca aceptó una oración incorrecta, etiquetó sin errores lo que aceptó y
+analizó cada oración en 0.008 ms. Fuera de ella, rechazó el 25\% del español
+correcto.
+
+La concordancia cabe en una CFG, pero la gramática crece de forma exponencial con
+cada rasgo: de 18 a 35 producciones con género y número, y 147 con cinco rasgos.
+Las dependencias cruzadas de «respectivamente» no caben en ninguna CFG, como
+demuestra el lema de bombeo, y la ambigüedad de la frase preposicional cabe, pero
+ninguna herramienta la resolvió.
+
+Los resultados ubican cada pieza en la jerarquía de Chomsky. El lexer trabaja con un
+lenguaje finito, y por lo tanto regular. El parser trabaja en el tipo 2, y la
+concordancia cupo ahí al precio del tamaño. Las dependencias cruzadas piden más que
+el tipo 2, y la ambigüedad muestra que una CFG describe la forma de una oración pero
+no su significado. Las herramientas estadísticas no tienen lugar en la jerarquía: no
+definen un lenguaje que acepten o rechacen, sino que asignan a cada análisis una
+probabilidad, y por eso siempre responden.
+
+Las herramientas estadísticas cambian exactitud por cobertura. spaCy aceptó casi
+todo el español correcto, pero también 5 de los 16 errores, y BETO etiquetó mejor que
+todos, pero no decide si una oración es correcta. El LLM tomó las mismas decisiones
+que el parser con solo leer la gramática, pero uno de cada cuatro de sus árboles no
+existe en ella, cada llamada tarda unos 3 segundos y cuesta dinero.
+
+La conclusión práctica es que los dos enfoques se complementan: la gramática para
+validar con certeza lo que cubre, y un modelo estadístico para analizar lo que queda
+fuera. El paso siguiente sería ampliar la gramática con coordinación y subordinadas,
+y medir cuánto crece.
+
+% ------------------------------------------------------------------------------
+\balance
+\bibliographystyle{IEEEtran}
+\bibliography{referencias}
+
+\end{document}
