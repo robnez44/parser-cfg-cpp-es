@@ -266,6 +266,7 @@ Para el LLM hay dos métricas más, porque son dos formas distintas de no seguir
 
 - `deviation_rate`: la tasa de desviación de arriba.
 - `invalid_tree_rate`: la fracción de respuestas cuyo árbol no pasa el validador (sección 11).
+- **Acuerdo entre repeticiones** (robustez): de las oraciones, en cuántas las 3 repeticiones del LLM dijeron lo mismo. Se calcula desde `logs/llm/` en tres campos: la decisión (`repeat_agreement`, Tarea A), las categorías (`repeat_agreement`, Tarea B) y el árbol (`repeat_agreement_tree`, Tarea A). El árbol solo cuenta las oraciones donde alguna repetición dio un árbol, y dos árboles que difieren solo en espacios cuentan como iguales. Una respuesta ilegible nunca coincide con una legible.
 
 ### Tarea B: categorías
 

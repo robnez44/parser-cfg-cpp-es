@@ -10,8 +10,9 @@
 import pandas as pd
 import pytest
 
-from experiments.metrics import (aligned, compute, join, llm_deviation, outcome, rates, rounded,
-                                 summary, task_a, task_b, task_c, upos_confusion, write)
+from experiments.metrics import (aligned, answer_key, compute, join, llm_deviation, outcome,
+                                 rates, repeat_agreement, rounded, summary, task_a, task_b,
+                                 task_c, upos_confusion, write)
 
 TEST_SET = pd.DataFrame([
     {"id": "S1", "level": 1, "spanish_ok": True, "in_grammar": True},
@@ -289,3 +290,53 @@ def test_summary_marks_a_task_the_tool_does_not_do():
     lines = summary(metrics).splitlines()
     assert lines[0].split()[:3] == ["A", "gram", "precisión"]
     assert "—" in next(line for line in lines if line.startswith("parser"))
+
+
+# ---------- LLM: agreement between repetitions ----------
+# Three repetitions per sentence. S1 is accepted with the same tree three times (spaces
+# aside), S2 changes its tree once, S3 is rejected three times (no tree) and S4 has one
+# answer that could not be read.
+def log(sentence: str, accepted, tree=None, upos=("DET",)) -> dict:
+    parsed = {"accepted": accepted, "tree": tree, "upos": list(upos), "violated_rule": None}
+    return {"id": sentence, "parsed": parsed}
+
+
+AGREEMENT_LOGS = {"llm_zero": [
+    log("S1", True, "(S (A a))"), log("S1", True, "(S  (A a))"), log("S1", True, "(S (A a))"),
+    log("S2", True, "(S (A a))"), log("S2", True, "(S (B a))"), log("S2", True, "(S (A a))"),
+    log("S3", False), log("S3", False), log("S3", False),
+    log("S4", True, "(S (A a))"), log("S4", True, "(S (A a))"), {"id": "S4", "parsed": None},
+]}
+
+
+@pytest.fixture
+def rows_agreement():
+    return repeat_agreement(AGREEMENT_LOGS, TEST_SET)
+
+
+def test_answer_key_ignores_spaces_in_trees_and_marks_unreadable_answers():
+    assert answer_key({"tree": "(S  (A a))"}, "tree") == answer_key({"tree": "(S (A a))"}, "tree")
+    assert answer_key(None, "accepted") == "<ilegible>"
+
+
+def test_repeat_agreement_on_the_decision(rows_agreement):
+    # S1, S2 and S3 agree; S4 has an unreadable answer: 3 of 4
+    rows_a = [r for r in rows_agreement if r["task"] == "A"]
+    assert metric(rows_a, "llm_zero", "repeat_agreement") == 0.75
+
+
+def test_repeat_agreement_on_the_tree_only_counts_sentences_with_a_tree(rows_agreement):
+    # S3 has no tree and is left out; of S1, S2 and S4 only S1 agrees
+    assert metric(rows_agreement, "llm_zero", "repeat_agreement_tree") == pytest.approx(1 / 3)
+
+
+def test_repeat_agreement_on_the_categories(rows_agreement):
+    rows_b = [r for r in rows_agreement if r["task"] == "B"]
+    assert metric(rows_b, "llm_zero", "repeat_agreement") == 0.75
+
+
+def test_compute_adds_the_agreement_only_with_logs():
+    with_logs, _ = compute(TEST_SET, RESULTS, AGREEMENT_LOGS)
+    without_logs, _ = compute(TEST_SET, RESULTS)
+    assert "repeat_agreement_tree" in set(with_logs["metric"])
+    assert "repeat_agreement_tree" not in set(without_logs["metric"])

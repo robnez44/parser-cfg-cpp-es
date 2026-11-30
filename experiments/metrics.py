@@ -1,6 +1,7 @@
 """Metrics of phase 2 (CONTRATO_FASE2.md, section 9).
 
-Reads data/test_set.jsonl and every results/<tool>.jsonl and writes
+Reads data/test_set.jsonl, every results/<tool>.jsonl and the LLM logs in
+logs/llm/ (for the agreement between repetitions), and writes
 results/metrics.csv in long format: one row per number, with the columns
 task, reference, tool, level, metric and value.
 
@@ -8,6 +9,7 @@ task, reference, tool, level, metric and value.
 """
 
 import json
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -15,9 +17,14 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 TEST_SET = ROOT / "data" / "test_set.jsonl"
 RESULTS = ROOT / "results"
+LOGS = ROOT / "logs" / "llm"
 
 TOOLS = ["parser", "spacy", "hf", "llm_zero", "llm_few"]     # order of the tables and plots
 LLM_TOOLS = {"llm_zero", "llm_few"}
+LLM_LOGS = {"llm_zero": "zero.jsonl", "llm_few": "few.jsonl"}
+# what each repetition of the LLM answered: (field of its answer, task, metric name)
+AGREEMENT = [("accepted", "A", "repeat_agreement"), ("upos", "B", "repeat_agreement"),
+             ("tree", "A", "repeat_agreement_tree")]
 REFERENCES = ["in_grammar", "spanish_ok"]
 COLUMNS = ["task", "reference", "tool", "level", "metric", "value"]
 EXPECTED = ["id", "level", "spanish_ok", "in_grammar", "upos", "ambiguous", "attachment"]
@@ -233,6 +240,65 @@ def task_c(joined: pd.DataFrame) -> list[dict]:
     return rows
 
 
+# ---------- LLM: agreement between repetitions ----------
+
+def load_llm_logs(folder: Path = LOGS) -> dict[str, list[dict]]:
+    """The log of each LLM mode that exists, by tool name."""
+    return {tool: [json.loads(line) for line in open(folder / name, encoding="utf-8")
+                   if line.strip()]
+            for tool, name in LLM_LOGS.items() if (folder / name).exists()}
+
+
+def answer_key(parsed: dict | None, field: str) -> str:
+    """A comparable form of one field of one answer.
+
+    An answer that could not be read is its own value, so it never agrees with a
+    readable one. Trees are rewritten in one standard form first, so two trees
+    that differ only in spaces count as the same tree.
+    """
+    if not isinstance(parsed, dict):
+        return "<ilegible>"
+    value = parsed.get(field)
+    if field == "tree" and isinstance(value, str):
+        from nltk import Tree
+
+        try:
+            return Tree.fromstring(value).pformat(margin=sys.maxsize)
+        except ValueError:
+            return " ".join(value.split())
+    return json.dumps(value, ensure_ascii=False)
+
+
+def repeat_agreement(logs: dict[str, list[dict]], test_set: pd.DataFrame) -> list[dict]:
+    """Robustness of the LLM: in how many sentences its repetitions all said the same.
+
+    One rate per field: the decision (accepted), the categories (upos) and the
+    tree, in total and by level. The tree only counts the sentences where some
+    repetition gave a tree: a rejected sentence has no tree three times, and that
+    agreement says nothing.
+    """
+    levels = dict(zip(test_set["id"], test_set["level"]))
+    rows = []
+    for tool, entries in logs.items():
+        by_sentence: dict[str, list[dict | None]] = {}
+        for entry in entries:
+            by_sentence.setdefault(entry["id"], []).append(entry.get("parsed"))
+        table = pd.DataFrame([
+            {"id": sentence, "level": levels[sentence],
+             "has_tree": any(isinstance(answer, dict) and answer.get("tree")
+                             for answer in answers),
+             **{field: len({answer_key(answer, field) for answer in answers}) == 1
+                for field, _, _ in AGREEMENT}}
+            for sentence, answers in by_sentence.items() if sentence in levels
+        ])
+        for field, task, metric in AGREEMENT:
+            counted = table[table["has_tree"]] if field == "tree" else table
+            for level, group in by_level(counted):
+                rows.append(row(task, "", tool, level, metric,
+                                ratio(int(group[field].sum()), len(group))))
+    return rows
+
+
 # ---------- Output ----------
 
 DIGITS = 3
@@ -247,10 +313,17 @@ SUMMARY = {                                  # column in the terminal: (task, re
 }
 
 
-def compute(test_set: pd.DataFrame, results: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Every metric in long format, and the upos confusion table."""
+def compute(test_set: pd.DataFrame, results: pd.DataFrame,
+            llm_logs: dict[str, list[dict]] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Every metric in long format, and the upos confusion table.
+
+    llm_logs (from load_llm_logs) adds the agreement between the repetitions of
+    the LLM; without it that metric is left out.
+    """
     joined = join(test_set, results)
     rows = task_a(joined) + llm_deviation(joined) + task_b(joined) + task_c(joined)
+    if llm_logs:
+        rows += repeat_agreement(llm_logs, test_set)
     # dtype=object keeps each value as it is: counts as int, rates as float, None empty.
     # Without it pandas turns the column into float and 33 becomes 33.0.
     metrics = pd.DataFrame(rows, columns=COLUMNS, dtype=object)
@@ -287,7 +360,7 @@ def summary(metrics: pd.DataFrame) -> str:
 
 def main() -> int:
     test_set, results = read_jsonl(TEST_SET), load_results()
-    metrics, confusion = compute(test_set, results)
+    metrics, confusion = compute(test_set, results, load_llm_logs())
     write(metrics, confusion)
     tools = ", ".join(t for t in TOOLS if t in set(results["tool"]))
     print(f"Herramientas: {tools}")
