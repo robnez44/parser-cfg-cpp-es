@@ -11,7 +11,8 @@ import pytest
 
 from experiments.metrics import compute, write
 from experiments.visualization import (expected_attachments, figure_makers, load_metrics,
-                                       save_figures, tools_in, value_of)
+                                       load_optional, milliseconds, save_figures, times_slower,
+                                       tools_in, value_of)
 
 TEST_SET = pd.DataFrame([
     {"id": "S1", "level": 1, "spanish_ok": True, "in_grammar": True,
@@ -75,3 +76,43 @@ def test_save_figures_draws_every_figure_and_removes_old_ones(metrics, tmp_path)
                 == {f"{name}.{extension}" for name in names})
     assert all(path.stat().st_size > 0 for path in saved)
     assert (folder / "notes.txt").exists()
+
+
+# ---------- Cost and scaling ----------
+COST = pd.DataFrame([
+    {"tool": "parser", "metric": "time_per_sentence", "value": 0.01, "unit": "ms"},
+    {"tool": "spacy", "metric": "time_per_sentence", "value": 2.5, "unit": "ms"},
+    {"tool": "llm_zero", "metric": "seconds_per_call", "value": 3.0, "unit": "s (estimado)"},
+])
+SCALING = pd.DataFrame([
+    {"tool": tool, "words": words, "seconds": seconds}
+    for tool, base in [("parser", 1e-5), ("spacy", 1e-3)]
+    for words, seconds in [(10, base), (100, base * 10)]
+])
+
+
+@pytest.mark.parametrize("value, text", [(0.008, "0.008 ms"), (42.27, "42.3 ms"),
+                                         (3000, "3,000 ms")])
+def test_milliseconds_uses_the_decimals_it_needs(value, text):
+    assert milliseconds(value) == text
+
+
+def test_times_slower_rounds_to_two_significant_digits():
+    assert times_slower(2.639, 0.008) == "330 veces el parser"
+    assert times_slower(3000, 0.008) == "380,000 veces el parser"
+
+
+def test_load_optional_returns_none_when_cost_was_not_run(tmp_path):
+    assert load_optional(tmp_path / "cost.csv") is None
+
+
+def test_cost_and_scaling_figures_are_drawn_only_with_their_data(metrics):
+    assert {"cost_time", "scaling"}.isdisjoint(figure_makers(metrics, {}))
+    makers = figure_makers(metrics, {}, cost=COST, scaling=SCALING)
+    assert {"cost_time", "scaling"} <= set(makers)
+
+
+def test_save_figures_draws_cost_and_scaling(metrics, tmp_path):
+    saved = save_figures(metrics, {"noun": 0, "verb": 1}, folder=tmp_path, cost=COST,
+                         scaling=SCALING)
+    assert {"cost_time.png", "scaling.pdf"} <= {path.name for path in saved}

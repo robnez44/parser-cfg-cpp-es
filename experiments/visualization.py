@@ -1,6 +1,8 @@
 """Figures of the comparison (CONTRATO_FASE2.md, section 9).
 
-Reads results/metrics.csv, written by experiments/metrics.py, and draws the
+Reads results/metrics.csv, written by experiments/metrics.py, and, if they
+exist, results/cost.csv and results/scaling.csv, written by experiments/cost.py.
+It draws the
 figures in figures/png/ (GitHub and the notebook) and figures/pdf/ (the LaTeX
 report). It does not compute any metric: every number comes from
 that file. Each run deletes the old figures and draws them again.
@@ -21,9 +23,12 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 TEST_SET = ROOT / "data" / "test_set.jsonl"
 METRICS = ROOT / "results" / "metrics.csv"
+COST = ROOT / "results" / "cost.csv"            # written by experiments/cost.py
+SCALING = ROOT / "results" / "scaling.csv"      # written by experiments/cost.py
 FIGURES = ROOT / "figures"
 
 TOOLS = ["parser", "spacy", "hf", "llm_zero", "llm_few"]
+LLM_TOOLS = {"llm_zero", "llm_few"}
 NAMES = {                                       # what the reader sees instead of the file name
     "parser": "Parser\n(CFG)",
     "spacy": "spaCy",
@@ -77,6 +82,11 @@ def expected_attachments(path: Path = TEST_SET) -> dict[str, int]:
         if item["ambiguous"]:
             counts[item["attachment"]] += 1
     return counts
+
+
+def load_optional(path: Path) -> pd.DataFrame | None:
+    """A CSV written by experiments/cost.py, or None if it was not run on this machine."""
+    return pd.read_csv(path) if path.exists() else None
 
 
 def value_of(metrics: pd.DataFrame, task: str, reference: str, tool: str, level: str,
@@ -330,9 +340,143 @@ def figure_task_c(metrics: pd.DataFrame, expected: dict[str, int]):
     return fig
 
 
-def figure_makers(metrics: pd.DataFrame, expected: dict[str, int]) -> dict:
-    """File name -> a function that draws that figure."""
-    return {
+def milliseconds(value: float) -> str:
+    """A time in milliseconds, with as many decimals as it needs to be read."""
+    if value < 1:
+        return f"{value:.3f} ms"
+    if value < 100:
+        return f"{value:.1f} ms"
+    return f"{value:,.0f} ms"
+
+
+def times_slower(value: float, base: float) -> str:
+    """How many times slower than the base, rounded to two significant digits."""
+    times = float(f"{value / base:.2g}")
+    return f"{times:,.0f} veces el parser"
+
+
+def figure_cost_time(cost: pd.DataFrame):
+    """Time per sentence of each tool, as horizontal bars on a logarithmic scale.
+
+    The times go from thousandths of a millisecond to seconds, so on a linear axis
+    the three local tools would not be seen next to the LLM.
+    """
+    import matplotlib.pyplot as plt
+
+    def cost_value(tool: str, metric: str) -> float | None:
+        found = cost[(cost["tool"] == tool) & (cost["metric"] == metric)]["value"]
+        return None if found.empty or pd.isna(found.iloc[0]) else float(found.iloc[0])
+
+    times = {}
+    for tool in TOOLS:
+        if tool in LLM_TOOLS:
+            seconds = cost_value(tool, "seconds_per_call")
+            times[tool] = None if seconds is None else seconds * 1000
+        else:
+            times[tool] = cost_value(tool, "time_per_sentence")
+    tools = [tool for tool in TOOLS if times[tool] is not None]
+    fig, ax = plt.subplots(figsize=(11, 0.7 * len(tools) + 1.9))
+    base = times.get("parser")
+    for row, tool in enumerate(tools):
+        ax.barh(row, times[tool], height=0.55, color=COLORS[tool])
+        label = milliseconds(times[tool])
+        if tool in LLM_TOOLS:
+            label += " (estimado)"
+        if base and tool != "parser":
+            label += f"   {times_slower(times[tool], base)}"
+        ax.text(times[tool] * 1.3, row, label, va="center", color=TEXT, fontsize=10)
+    ax.set_xscale("log")
+    # plain numbers (0.01, 1, 1,000) instead of powers of ten, easier to read
+    ax.xaxis.set_major_formatter(lambda value, _: f"{value:,.10g}")
+    ax.xaxis.set_minor_locator(plt.NullLocator())
+    ax.set_xlim(min(times[tool] for tool in tools) / 3, max(times[tool] for tool in tools) * 300)
+    ax.set_yticks(range(len(tools)), [tool_label(tool) for tool in tools], color=TEXT)
+    ax.invert_yaxis()
+    ax.set_xlabel("milisegundos por oración (escala logarítmica)", color=MUTED)
+    for side in ("top", "right", "left"):
+        ax.spines[side].set_visible(False)
+    ax.spines["bottom"].set_color(GRID)
+    ax.tick_params(colors=MUTED, length=0)
+    ax.xaxis.grid(True, color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+    top = titled(fig, "Costo: tiempo por oración",
+                 "Mediana de 5 mediciones en la misma máquina (results/machine.txt). "
+                 "El LLM se estima desde las horas de sus logs.")
+    fig.tight_layout(rect=(0, 0, 1, top))
+    return fig
+
+
+# time complexity of each local tool, without hardware constants: n = words or tokens,
+# d = 768 (size of BETO's vectors), L = 12 (its layers)
+COMPLEXITY = {
+    "parser": "O(n)",
+    "spacy": "O(n)",
+    "hf": "O(L·(n²·d + n·d²))",
+}
+
+
+def figure_scaling(scaling: pd.DataFrame):
+    """How the time grows with the length of the sentence: one plot per tool, in a row,
+    each with its own time axis, so the shape of each line can be seen."""
+    import matplotlib.pyplot as plt
+
+    tools = [tool for tool in TOOLS if tool in set(scaling["tool"])]
+    fig, axes = plt.subplots(1, len(tools), figsize=(5 * len(tools), 4.4), squeeze=False)
+    for ax, tool in zip(axes[0], tools):
+        points = scaling[scaling["tool"] == tool].sort_values("words")
+        ax.plot(points["words"], points["seconds"] * 1000, color=COLORS[tool], linewidth=2,
+                marker="o", markersize=6)
+        last = points.iloc[-1]
+        ax.annotate(milliseconds(last["seconds"] * 1000), (last["words"], last["seconds"] * 1000),
+                    textcoords="offset points", xytext=(-6, 8), ha="right", color=TEXT,
+                    fontsize=9)
+        ax.set_ylim(0, points["seconds"].max() * 1000 * 1.25)
+        ax.set_title(tool_label(tool), color=TEXT, fontsize=12, loc="left", pad=24)
+        if tool in COMPLEXITY:
+            ax.text(0, 1.04, f"complejidad: {COMPLEXITY[tool]}", transform=ax.transAxes,
+                    color=MUTED, fontsize=10.5)
+        ax.set_xlabel("palabras en la oración", color=MUTED)
+        ax.set_ylabel("milisegundos", color=MUTED)
+        style(ax)
+    top = titled(fig, "Escalabilidad: tiempo según el largo de la oración",
+                 "Las tres crecen en línea recta. En BETO, con hasta 512 tokens (n < d = 768), "
+                 "domina el término lineal n·d². L = 12 capas.")
+    fig.tight_layout(rect=(0, 0, 1, top))
+    return fig
+
+
+def figure_llm_stability(metrics: pd.DataFrame):
+    """In how many sentences the three repetitions of the LLM said the same, for the
+    decision, the categories and the tree."""
+    import matplotlib.pyplot as plt
+
+    tools = [tool for tool in TOOLS if tool in LLM_TOOLS
+             and value_of(metrics, "A", "", tool, "total", "repeat_agreement") is not None]
+    aspects = {"Decisión\n(aceptar o rechazar)": ("A", "repeat_agreement"),
+               "Categorías\n(UPOS)": ("B", "repeat_agreement"),
+               "Árbol\n(solo oraciones con árbol)": ("A", "repeat_agreement_tree")}
+    values = {(aspect, tool): value_of(metrics, task, "", tool, "total", metric)
+              for aspect, (task, metric) in aspects.items() for tool in tools}
+    fig, ax = plt.subplots(figsize=(10, 5.4))
+    grouped_bars(ax, list(aspects), tools, values, fontsize=10)
+    top = titled(fig, "Estabilidad del LLM: ¿sus 3 repeticiones dijeron lo mismo?",
+                 "Fracción de oraciones en que las 3 respuestas coinciden "
+                 "(1.00 es siempre igual).",
+                 extra=0.4)
+    tool_legend(fig, tools, fig.get_figheight())
+    fig.tight_layout(rect=(0, 0, 1, top))
+    return fig
+
+
+def figure_makers(metrics: pd.DataFrame, expected: dict[str, int],
+                  cost: pd.DataFrame | None = None,
+                  scaling: pd.DataFrame | None = None) -> dict:
+    """File name -> a function that draws that figure.
+
+    The cost and scaling figures are only drawn when experiments/cost.py was run,
+    and the LLM stability only when metrics.csv has the agreement of the LLM.
+    """
+    makers = {
         "task_a_grammar": lambda: figure_task_a(metrics, "in_grammar"),
         "task_a_spanish": lambda: figure_task_a(metrics, "spanish_ok"),
         "task_a_by_level": lambda: figure_task_a_by_level(metrics),
@@ -341,14 +485,22 @@ def figure_makers(metrics: pd.DataFrame, expected: dict[str, int]) -> dict:
         "task_b": lambda: figure_task_b(metrics),
         "task_c": lambda: figure_task_c(metrics, expected),
     }
+    if (metrics["metric"] == "repeat_agreement_tree").any():
+        makers["llm_stability"] = lambda: figure_llm_stability(metrics)
+    if cost is not None:
+        makers["cost_time"] = lambda: figure_cost_time(cost)
+    if scaling is not None:
+        makers["scaling"] = lambda: figure_scaling(scaling)
+    return makers
 
 
 FORMATS = ("png", "pdf")     # PNG for GitHub and the notebook, PDF (vector) for the LaTeX report
                              # each format in its own folder: figures/png/ and figures/pdf/
 
 
-def save_figures(metrics: pd.DataFrame, expected: dict[str, int],
-                 folder: Path = FIGURES) -> list[Path]:
+def save_figures(metrics: pd.DataFrame, expected: dict[str, int], folder: Path = FIGURES,
+                 cost: pd.DataFrame | None = None,
+                 scaling: pd.DataFrame | None = None) -> list[Path]:
     """Delete the old figures and draw every figure again, in figures/png/ and figures/pdf/.
 
     Those folders only hold generated figures, so deleting their files loses
@@ -368,7 +520,7 @@ def save_figures(metrics: pd.DataFrame, expected: dict[str, int],
         for old in (folder / extension).glob(f"*.{extension}"):
             old.unlink()
     saved = []
-    for name, draw in figure_makers(metrics, expected).items():
+    for name, draw in figure_makers(metrics, expected, cost, scaling).items():
         fig = draw()
         for extension in FORMATS:
             path = folder / extension / f"{name}.{extension}"
@@ -379,7 +531,8 @@ def save_figures(metrics: pd.DataFrame, expected: dict[str, int],
 
 
 def main() -> int:
-    saved = save_figures(load_metrics(), expected_attachments())
+    saved = save_figures(load_metrics(), expected_attachments(), cost=load_optional(COST),
+                         scaling=load_optional(SCALING))
     names = sorted({path.stem for path in saved})
     print(f"{len(names)} gráficas en figures/png/ y figures/pdf/:")
     for name in names:
