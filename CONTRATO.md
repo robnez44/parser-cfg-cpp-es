@@ -371,7 +371,7 @@ class SemanticAnalyzer:
 
 ```
 .
-├── README.md                     P2 (cómo correrlo) y P1 (reflexión, actividad A6)
+├── README_F1.md                  P2 (cómo correrlo) y P1 (reflexión, actividad A6)
 ├── CONTRATO.md                   todos
 ├── pyproject.toml                P2 (las dependencias las administra uv)
 ├── uv.lock                       versiones exactas, lo genera uv
