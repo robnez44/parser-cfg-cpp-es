@@ -1,0 +1,136 @@
+id,tool,classification,reference,phenomena,expected,actual,word_index
+L3-09,hf,error de etiquetado,upos,"[""coordinacion"",""respectivamente"",""concordancia_genero"",""plural""]","""AUX""","""VERB""",6
+L3-01,llm_few,falso negativo,spanish_ok,"[""subordinada""]",true,false,
+L3-01,llm_few,error de etiquetado,upos,"[""subordinada""]","""SCONJ""","""PRON""",3
+L3-02,llm_few,falso negativo,spanish_ok,"[""coordinacion"",""concordancia_numero""]",true,false,
+L3-03,llm_few,falso negativo,spanish_ok,"[""coordinacion""]",true,false,
+L3-05,llm_few,falso negativo,spanish_ok,"[""subordinada""]",true,false,
+L3-05,llm_few,error de etiquetado,upos,"[""subordinada""]","""SCONJ""","""PRON""",6
+L3-06,llm_few,falso negativo,spanish_ok,"[""clitico"",""orden""]",true,false,
+L3-06,llm_few,error de etiquetado,upos,"[""clitico"",""orden""]","""PRON""","""DET""",3
+L3-07,llm_few,falso negativo,spanish_ok,"[""contraccion"",""pp"",""fuera_de_vocabulario""]",true,false,
+L3-08,llm_few,falso negativo,spanish_ok,"[""orden""]",true,false,
+L3-09,llm_few,falso negativo,spanish_ok,"[""coordinacion"",""respectivamente"",""concordancia_genero"",""plural""]",true,false,
+L3-10,llm_few,falso negativo,spanish_ok,"[""subordinada"",""coordinacion""]",true,false,
+L3-11,llm_few,falso negativo,spanish_ok,"[""orden""]",true,false,
+L3-12,llm_few,falso negativo,spanish_ok,"[""coordinacion""]",true,false,
+L3-01,llm_zero,falso negativo,spanish_ok,"[""subordinada""]",true,false,
+L3-01,llm_zero,error de etiquetado,upos,"[""subordinada""]","""SCONJ""","""PRON""",3
+L3-02,llm_zero,falso negativo,spanish_ok,"[""coordinacion"",""concordancia_numero""]",true,false,
+L3-03,llm_zero,falso negativo,spanish_ok,"[""coordinacion""]",true,false,
+L3-05,llm_zero,falso negativo,spanish_ok,"[""subordinada""]",true,false,
+L3-05,llm_zero,error de etiquetado,upos,"[""subordinada""]","""SCONJ""","""PRON""",6
+L3-06,llm_zero,falso negativo,spanish_ok,"[""clitico"",""orden""]",true,false,
+L3-06,llm_zero,error de etiquetado,upos,"[""clitico"",""orden""]","""PRON""","""DET""",3
+L3-07,llm_zero,falso negativo,spanish_ok,"[""contraccion"",""pp"",""fuera_de_vocabulario""]",true,false,
+L3-08,llm_zero,falso negativo,spanish_ok,"[""orden""]",true,false,
+L3-09,llm_zero,falso negativo,spanish_ok,"[""coordinacion"",""respectivamente"",""concordancia_genero"",""plural""]",true,false,
+L3-10,llm_zero,falso negativo,spanish_ok,"[""subordinada"",""coordinacion""]",true,false,
+L3-11,llm_zero,falso negativo,spanish_ok,"[""orden""]",true,false,
+L3-12,llm_zero,falso negativo,spanish_ok,"[""coordinacion""]",true,false,
+L3-01,parser,falso negativo,spanish_ok,"[""subordinada""]",true,false,
+L3-01,parser,error de etiquetado,upos,"[""subordinada""]","""DET""",null,1
+L3-01,parser,error de etiquetado,upos,"[""subordinada""]","""NOUN""",null,2
+L3-01,parser,error de etiquetado,upos,"[""subordinada""]","""SCONJ""",null,3
+L3-01,parser,error de etiquetado,upos,"[""subordinada""]","""VERB""",null,4
+L3-01,parser,error de etiquetado,upos,"[""subordinada""]","""VERB""",null,5
+L3-02,parser,falso negativo,spanish_ok,"[""coordinacion"",""concordancia_numero""]",true,false,
+L3-02,parser,error de etiquetado,upos,"[""coordinacion"",""concordancia_numero""]","""DET""",null,1
+L3-02,parser,error de etiquetado,upos,"[""coordinacion"",""concordancia_numero""]","""NOUN""",null,2
+L3-02,parser,error de etiquetado,upos,"[""coordinacion"",""concordancia_numero""]","""CCONJ""",null,3
+L3-02,parser,error de etiquetado,upos,"[""coordinacion"",""concordancia_numero""]","""DET""",null,4
+L3-02,parser,error de etiquetado,upos,"[""coordinacion"",""concordancia_numero""]","""NOUN""",null,5
+L3-02,parser,error de etiquetado,upos,"[""coordinacion"",""concordancia_numero""]","""VERB""",null,6
+L3-03,parser,falso negativo,spanish_ok,"[""coordinacion""]",true,false,
+L3-03,parser,error de etiquetado,upos,"[""coordinacion""]","""DET""",null,1
+L3-03,parser,error de etiquetado,upos,"[""coordinacion""]","""NOUN""",null,2
+L3-03,parser,error de etiquetado,upos,"[""coordinacion""]","""VERB""",null,3
+L3-03,parser,error de etiquetado,upos,"[""coordinacion""]","""CCONJ""",null,4
+L3-03,parser,error de etiquetado,upos,"[""coordinacion""]","""DET""",null,5
+L3-03,parser,error de etiquetado,upos,"[""coordinacion""]","""NOUN""",null,6
+L3-03,parser,error de etiquetado,upos,"[""coordinacion""]","""VERB""",null,7
+L3-05,parser,falso negativo,spanish_ok,"[""subordinada""]",true,false,
+L3-05,parser,error de etiquetado,upos,"[""subordinada""]","""DET""",null,1
+L3-05,parser,error de etiquetado,upos,"[""subordinada""]","""NOUN""",null,2
+L3-05,parser,error de etiquetado,upos,"[""subordinada""]","""VERB""",null,3
+L3-05,parser,error de etiquetado,upos,"[""subordinada""]","""DET""",null,4
+L3-05,parser,error de etiquetado,upos,"[""subordinada""]","""NOUN""",null,5
+L3-05,parser,error de etiquetado,upos,"[""subordinada""]","""SCONJ""",null,6
+L3-05,parser,error de etiquetado,upos,"[""subordinada""]","""DET""",null,7
+L3-05,parser,error de etiquetado,upos,"[""subordinada""]","""NOUN""",null,8
+L3-05,parser,error de etiquetado,upos,"[""subordinada""]","""VERB""",null,9
+L3-06,parser,falso negativo,spanish_ok,"[""clitico"",""orden""]",true,false,
+L3-06,parser,error de etiquetado,upos,"[""clitico"",""orden""]","""DET""",null,1
+L3-06,parser,error de etiquetado,upos,"[""clitico"",""orden""]","""NOUN""",null,2
+L3-06,parser,error de etiquetado,upos,"[""clitico"",""orden""]","""PRON""",null,3
+L3-06,parser,error de etiquetado,upos,"[""clitico"",""orden""]","""VERB""",null,4
+L3-07,parser,falso negativo,spanish_ok,"[""contraccion"",""pp"",""fuera_de_vocabulario""]",true,false,
+L3-07,parser,error de etiquetado,upos,"[""contraccion"",""pp"",""fuera_de_vocabulario""]","""DET""",null,1
+L3-07,parser,error de etiquetado,upos,"[""contraccion"",""pp"",""fuera_de_vocabulario""]","""NOUN""",null,2
+L3-07,parser,error de etiquetado,upos,"[""contraccion"",""pp"",""fuera_de_vocabulario""]","""VERB""",null,3
+L3-07,parser,error de etiquetado,upos,"[""contraccion"",""pp"",""fuera_de_vocabulario""]","""ADP""",null,4
+L3-07,parser,error de etiquetado,upos,"[""contraccion"",""pp"",""fuera_de_vocabulario""]","""NOUN""",null,5
+L3-08,parser,falso negativo,spanish_ok,"[""orden""]",true,false,
+L3-08,parser,error de etiquetado,upos,"[""orden""]","""DET""",null,1
+L3-08,parser,error de etiquetado,upos,"[""orden""]","""NOUN""",null,2
+L3-08,parser,error de etiquetado,upos,"[""orden""]","""ADV""",null,3
+L3-08,parser,error de etiquetado,upos,"[""orden""]","""VERB""",null,4
+L3-08,parser,error de etiquetado,upos,"[""orden""]","""DET""",null,5
+L3-08,parser,error de etiquetado,upos,"[""orden""]","""NOUN""",null,6
+L3-09,parser,falso negativo,spanish_ok,"[""coordinacion"",""respectivamente"",""concordancia_genero"",""plural""]",true,false,
+L3-09,parser,error de etiquetado,upos,"[""coordinacion"",""respectivamente"",""concordancia_genero"",""plural""]","""DET""",null,1
+L3-09,parser,error de etiquetado,upos,"[""coordinacion"",""respectivamente"",""concordancia_genero"",""plural""]","""NOUN""",null,2
+L3-09,parser,error de etiquetado,upos,"[""coordinacion"",""respectivamente"",""concordancia_genero"",""plural""]","""CCONJ""",null,3
+L3-09,parser,error de etiquetado,upos,"[""coordinacion"",""respectivamente"",""concordancia_genero"",""plural""]","""DET""",null,4
+L3-09,parser,error de etiquetado,upos,"[""coordinacion"",""respectivamente"",""concordancia_genero"",""plural""]","""NOUN""",null,5
+L3-09,parser,error de etiquetado,upos,"[""coordinacion"",""respectivamente"",""concordancia_genero"",""plural""]","""AUX""",null,6
+L3-09,parser,error de etiquetado,upos,"[""coordinacion"",""respectivamente"",""concordancia_genero"",""plural""]","""ADJ""",null,7
+L3-09,parser,error de etiquetado,upos,"[""coordinacion"",""respectivamente"",""concordancia_genero"",""plural""]","""CCONJ""",null,8
+L3-09,parser,error de etiquetado,upos,"[""coordinacion"",""respectivamente"",""concordancia_genero"",""plural""]","""ADJ""",null,9
+L3-09,parser,error de etiquetado,upos,"[""coordinacion"",""respectivamente"",""concordancia_genero"",""plural""]","""ADV""",null,10
+L3-10,parser,falso negativo,spanish_ok,"[""subordinada"",""coordinacion""]",true,false,
+L3-10,parser,error de etiquetado,upos,"[""subordinada"",""coordinacion""]","""DET""",null,1
+L3-10,parser,error de etiquetado,upos,"[""subordinada"",""coordinacion""]","""NOUN""",null,2
+L3-10,parser,error de etiquetado,upos,"[""subordinada"",""coordinacion""]","""VERB""",null,3
+L3-10,parser,error de etiquetado,upos,"[""subordinada"",""coordinacion""]","""SCONJ""",null,4
+L3-10,parser,error de etiquetado,upos,"[""subordinada"",""coordinacion""]","""DET""",null,5
+L3-10,parser,error de etiquetado,upos,"[""subordinada"",""coordinacion""]","""NOUN""",null,6
+L3-10,parser,error de etiquetado,upos,"[""subordinada"",""coordinacion""]","""VERB""",null,7
+L3-11,parser,falso negativo,spanish_ok,"[""orden""]",true,false,
+L3-11,parser,error de etiquetado,upos,"[""orden""]","""DET""",null,1
+L3-11,parser,error de etiquetado,upos,"[""orden""]","""NOUN""",null,2
+L3-11,parser,error de etiquetado,upos,"[""orden""]","""VERB""",null,3
+L3-11,parser,error de etiquetado,upos,"[""orden""]","""ADV""",null,4
+L3-11,parser,error de etiquetado,upos,"[""orden""]","""DET""",null,5
+L3-11,parser,error de etiquetado,upos,"[""orden""]","""NOUN""",null,6
+L3-12,parser,falso negativo,spanish_ok,"[""coordinacion""]",true,false,
+L3-12,parser,error de etiquetado,upos,"[""coordinacion""]","""DET""",null,1
+L3-12,parser,error de etiquetado,upos,"[""coordinacion""]","""NOUN""",null,2
+L3-12,parser,error de etiquetado,upos,"[""coordinacion""]","""VERB""",null,3
+L3-12,parser,error de etiquetado,upos,"[""coordinacion""]","""CCONJ""",null,4
+L3-12,parser,error de etiquetado,upos,"[""coordinacion""]","""VERB""",null,5
+L1-06,spacy,error de etiquetado,upos,"[""svo""]","""NOUN""","""PROPN""",5
+L3-01,spacy,falso positivo,in_grammar,"[""subordinada""]",false,true,
+L3-01,spacy,error de etiquetado,upos,"[""subordinada""]","""SCONJ""","""PRON""",3
+L3-02,spacy,falso negativo,spanish_ok,"[""coordinacion"",""concordancia_numero""]",true,false,
+L3-03,spacy,falso positivo,in_grammar,"[""coordinacion""]",false,true,
+L3-03,spacy,error de etiquetado,upos,"[""coordinacion""]","""VERB""","""NOUN""",3
+L3-04,spacy,falso positivo,in_grammar,"[""orden""]",false,true,
+L3-04,spacy,falso positivo,spanish_ok,"[""orden""]",false,true,
+L3-05,spacy,falso positivo,in_grammar,"[""subordinada""]",false,true,
+L3-06,spacy,falso positivo,in_grammar,"[""clitico"",""orden""]",false,true,
+L3-06,spacy,error de etiquetado,upos,"[""clitico"",""orden""]","""VERB""","""NOUN""",4
+L3-07,spacy,falso positivo,in_grammar,"[""contraccion"",""pp"",""fuera_de_vocabulario""]",false,true,
+L3-08,spacy,falso positivo,in_grammar,"[""orden""]",false,true,
+L3-09,spacy,falso positivo,in_grammar,"[""coordinacion"",""respectivamente"",""concordancia_genero"",""plural""]",false,true,
+L3-10,spacy,falso positivo,in_grammar,"[""subordinada"",""coordinacion""]",false,true,
+L3-11,spacy,falso positivo,in_grammar,"[""orden""]",false,true,
+L3-12,spacy,falso positivo,in_grammar,"[""coordinacion""]",false,true,
+L3-15,spacy,falso positivo,in_grammar,"[""coordinacion"",""concordancia_numero""]",false,true,
+L3-15,spacy,falso positivo,spanish_ok,"[""coordinacion"",""concordancia_numero""]",false,true,
+L3-16,spacy,falso positivo,in_grammar,"[""subordinada"",""concordancia_numero""]",false,true,
+L3-16,spacy,falso positivo,spanish_ok,"[""subordinada"",""concordancia_numero""]",false,true,
+L3-17,spacy,falso positivo,in_grammar,"[""clitico"",""orden""]",false,true,
+L3-17,spacy,falso positivo,spanish_ok,"[""clitico"",""orden""]",false,true,
+L3-20,spacy,falso positivo,in_grammar,"[""respectivamente""]",false,true,
+L3-20,spacy,falso positivo,spanish_ok,"[""respectivamente""]",false,true,

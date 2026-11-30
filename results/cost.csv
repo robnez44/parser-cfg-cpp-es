@@ -1,0 +1,28 @@
+tool,metric,value,unit
+parser,productions,35,reglas
+parser,lexicon_words,99,palabras
+spacy,load_time,2.68,s
+spacy,model_size,54.4,MB
+hf,load_time,3.37,s
+hf,parameters,109.3,millones
+hf,model_size,437.1,MB
+parser,time_per_sentence,0.008,ms
+parser,time_test_set,0.001,s
+spacy,time_per_sentence,2.639,ms
+spacy,time_test_set,0.158,s
+hf,time_per_sentence,42.267,ms
+hf,time_test_set,2.559,s
+llm_zero,calls,180,llamadas
+llm_zero,input_tokens,343788,tokens
+llm_zero,output_tokens,158734,tokens
+llm_zero,input_tokens_per_call,1908.0,tokens
+llm_zero,output_tokens_per_call,671.0,tokens
+llm_zero,dollars,0.1137,USD
+llm_zero,seconds_per_call,3.0,s (estimado)
+llm_few,calls,180,llamadas
+llm_few,input_tokens,492288,tokens
+llm_few,output_tokens,163598,tokens
+llm_few,input_tokens_per_call,2733.0,tokens
+llm_few,output_tokens_per_call,692.5,tokens
+llm_few,dollars,0.131,USD
+llm_few,seconds_per_call,3.0,s (estimado)

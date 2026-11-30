@@ -1,0 +1,4 @@
+Procesador: AMD Ryzen 5 7535HS with Radeon Graphics
+Sistema: Linux-6.8.0-149-generic-x86_64-with-glibc2.39
+Python: 3.12.3
+Repeticiones por medición: 5 (se reporta la mediana)

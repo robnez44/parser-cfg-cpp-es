@@ -1,0 +1,60 @@
+{"id": "L1-01", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L1-02", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L1-03", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L1-04", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L1-05", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L1-06", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L1-07", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L1-08", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L1-09", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L1-10", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L1-11", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L1-12", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L1-13", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L1-14", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L1-15", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L1-16", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L1-17", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L1-18", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L1-19", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L1-20", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L2-01", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "ADJ", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L2-02", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "ADJ", "VERB", "DET", "NOUN", "ADJ"], "attachment": null, "tree": null, "error": null}
+{"id": "L2-03", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "ADJ", "VERB", "DET", "NOUN", "ADJ"], "attachment": null, "tree": null, "error": null}
+{"id": "L2-04", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "ADJ", "VERB", "DET", "NOUN", "ADJ"], "attachment": null, "tree": null, "error": null}
+{"id": "L2-05", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "ADJ", "VERB", "ADV"], "attachment": null, "tree": null, "error": null}
+{"id": "L2-06", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN", "ADP", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L2-07", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "ADJ", "VERB", "DET", "NOUN", "ADJ", "ADP", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L2-08", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN", "ADJ", "ADV"], "attachment": null, "tree": null, "error": null}
+{"id": "L2-09", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN", "ADJ"], "attachment": null, "tree": null, "error": null}
+{"id": "L2-10", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN", "ADP", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L2-11", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN", "ADJ", "ADP", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L2-12", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN", "ADP", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L2-13", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN", "ADP", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L2-14", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L2-15", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L2-16", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L2-17", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L2-18", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "ADJ", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L2-19", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "ADJ", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L2-20", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L3-01", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "SCONJ", "VERB", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L3-02", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "CCONJ", "DET", "NOUN", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L3-03", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "CCONJ", "DET", "NOUN", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L3-04", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "ADV", "DET", "NOUN", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L3-05", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN", "SCONJ", "DET", "NOUN", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L3-06", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "PRON", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L3-07", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "ADP", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L3-08", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "ADV", "VERB", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L3-09", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "CCONJ", "DET", "NOUN", "VERB", "ADJ", "CCONJ", "ADJ", "ADV"], "attachment": null, "tree": null, "error": null}
+{"id": "L3-10", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "SCONJ", "DET", "NOUN", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L3-11", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "ADV", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L3-12", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "CCONJ", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L3-13", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "SCONJ", "VERB", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L3-14", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "CCONJ", "DET", "NOUN", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L3-15", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "CCONJ", "DET", "NOUN", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L3-16", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "SCONJ", "DET", "NOUN", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L3-17", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "PRON", "VERB", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L3-18", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "PRON", "VERB"], "attachment": null, "tree": null, "error": null}
+{"id": "L3-19", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "ADV", "DET", "NOUN"], "attachment": null, "tree": null, "error": null}
+{"id": "L3-20", "tool": "hf", "accepted": null, "upos": ["DET", "NOUN", "VERB", "DET", "NOUN", "ADJ"], "attachment": null, "tree": null, "error": null}
